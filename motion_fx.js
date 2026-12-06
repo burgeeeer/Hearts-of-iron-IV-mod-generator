@@ -407,7 +407,6 @@
   // Auto-init on DOMContentLoaded
   document.addEventListener('DOMContentLoaded', function() {
     setTimeout(function() {
-      MotionFX.animatePageEntrance();
       MotionFX.attachButtonSprings();
     }, 100);
   });

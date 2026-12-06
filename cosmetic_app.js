@@ -37,10 +37,10 @@ const I18N = {
     map_vector_title: 'Интерактивная карта Hearts of Iron IV',
     map_btn_zoom_reset: 'Сброс',
     cosm_ideology_hint: 'В Hearts of Iron IV строго 4 идеологии: Демократия, Фашизм, Коммунизм и Нейтралитет. Задайте названия и загрузите флаги (PNG/JPG). Сайт автоматически конвертирует их в 32-битный TGA и подгонит под все 3 разрешения: 82×52, 41×26 и 10×7!',
-    nav_cosm_info: '1. Данные мода',
-    nav_cosm_decision: '2. Решение и условия',
-    nav_cosm_tag: '3. Косметический тег и флаги',
-    nav_cosm_preview: '4. Просмотр кода и экспорт',
+    nav_cosm_info: 'Данные мода',
+    nav_cosm_decision: 'Решение и условия',
+    nav_cosm_tag: 'Тег и флаги',
+    nav_cosm_preview: 'Файлы мода',
     btn_cosm_export: 'Сохранить проект .json',
     btn_cosm_import: 'Загрузить .json файл',
     btn_cosm_lib: 'Библиотека в браузере',
@@ -219,10 +219,10 @@ const I18N = {
     map_vector_title: 'Interactive Map Hearts of Iron IV',
     map_btn_zoom_reset: 'Reset',
     cosm_ideology_hint: 'Hearts of Iron IV has strictly 4 ideologies: Democratic, Fascism, Communism, and Non-Aligned. Enter names and upload flags (PNG/JPG). The generator automatically converts them to 32-bit TGA and scales them to all 3 resolutions: 82x52, 41x26, and 10x7!',
-    nav_cosm_info: '1. Mod Info',
-    nav_cosm_decision: '2. Decision & Triggers',
-    nav_cosm_tag: '3. Cosmetic Tag & Flags',
-    nav_cosm_preview: '4. Code Preview & Export',
+    nav_cosm_info: 'Mod settings',
+    nav_cosm_decision: 'Decision & triggers',
+    nav_cosm_tag: 'Cosmetic tag & flags',
+    nav_cosm_preview: 'Mod files',
     btn_cosm_export: 'Save Project .json',
     btn_cosm_import: 'Load .json File',
     btn_cosm_lib: 'Browser Library',
@@ -1120,7 +1120,6 @@ let decisionImagePreviewUrl = null;
 let categoryImageData = null;
 let categoryImageTga = null;
 let categoryImagePreviewUrl = null;
-let generatedFiles = null;
 let autoSaveTimer = null;
 
 // ─── INITIALIZATION ───────────────────────────
@@ -2296,34 +2295,6 @@ function showIdeology(ideo) {
 
 // ─── TGA CONVERTER & FLAG RESIZER ─────────────
 // Exact 32-bit uncompressed TGA generator for Hearts of Iron IV
-function canvasToTGA(canvas) {
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
-  const px = ctx.getImageData(0, 0, w, h).data;
-  const buf = new ArrayBuffer(18 + px.length);
-  const dv = new DataView(buf);
-  const u8 = new Uint8Array(buf);
-
-  dv.setUint8(2, 2); // Uncompressed true-color
-  dv.setUint16(12, w, true);
-  dv.setUint16(14, h, true);
-  dv.setUint8(16, 32); // 32 bits per pixel (BGRA)
-  dv.setUint8(17, 8);  // Bottom-up with 8 alpha bits
-
-  let off = 18;
-  for (let y = h - 1; y >= 0; y--) {
-    for (let x = 0; x < w; x++) {
-      const pi = (y * w + x) * 4;
-      u8[off++] = px[pi + 2]; // Blue
-      u8[off++] = px[pi + 1]; // Green
-      u8[off++] = px[pi];     // Red
-      u8[off++] = px[pi + 3]; // Alpha
-    }
-  }
-  return buf;
-}
-
 function renderImageToCanvas(img, canvasId, w, h) {
   const c = document.getElementById(canvasId);
   if (!c) return;
@@ -2626,17 +2597,6 @@ function getSafeModName(str, fallback) {
   return (safe || fallback || 'CustomMod').slice(0, 120);
 }
 
-function slugify(str) {
-  if (typeof toLatinModSlug === 'function') {
-    return toLatinModSlug(str, 'cosmetic_mod').toLowerCase();
-  }
-  return String(str || '').toLowerCase()
-    .replace(/[^a-z0-9_\- ]/g, '')
-    .replace(/\s+/g, '_')
-    .replace(/_+/g, '_')
-    .slice(0, 45) || 'cosmetic_mod';
-}
-
 function escapePds(str) {
   return window.escapeParadoxText(str);
 }
@@ -2698,9 +2658,9 @@ function collectProjectData() {
     rewardManpower: val('reward-manpower'),
     customEffects: getCustomEffects(),
 
-    colorR: clamp(parseInt(val('color-r'), 10) || 180, 0, 255),
-    colorG: clamp(parseInt(val('color-g'), 10) || 50, 0, 255),
-    colorB: clamp(parseInt(val('color-b'), 10) || 50, 0, 255),
+    colorR: clamp(Number(val('color-r') || 180), 0, 255),
+    colorG: clamp(Number(val('color-g') || 50), 0, 255),
+    colorB: clamp(Number(val('color-b') || 50), 0, 255),
 
     ideologies: {
       democratic: {
@@ -3128,66 +3088,53 @@ function deleteProjectFromLibrary(id) {
   renderProjectsList();
 }
 
-// ─── TABS IN EXPORT SECTION ───────────────────
-function showTab(name) {
-  document.querySelectorAll('.code-tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.id === 'tab-btn-' + name);
-  });
-  document.querySelectorAll('.code-panel').forEach(p => {
-    p.classList.toggle('active', p.id === 'panel-' + name);
-  });
-}
-
-// ─── VALIDATION ───────────────────────────────
-function validate() {
+function validate(data = collectProjectData()) {
   const errs = [];
+  const ru = currentLang === 'ru';
   if (currentScope === 'specific') {
-    const parsedTags = parseOwnerTags(val('owner-tag'));
-    if (parsedTags.length === 0) {
+    const rawTags = data.ownerTag.split(/[\s,;]+/).filter(Boolean);
+    if (!rawTags.length || rawTags.some(tag => !window.ModScript.countryTag.test(tag))) {
       errs.push(t('val_owner'));
     }
   }
-  if (!/^[a-z0-9_]+$/i.test(val('cosmetic-tag'))) errs.push(t('val_cosmetic'));
-  if (!val('decision-name')) errs.push(t('val_decname'));
-  if (currentCategoryMode === 'custom' && !/^[a-z0-9_]+$/i.test(val('custom-cat-id'))) {
+  if (!window.ModScript.cosmeticTag.test(data.cosmeticTag)) errs.push(t('val_cosmetic'));
+  if (!data.decisionName) errs.push(t('val_decname'));
+  if (currentCategoryMode === 'custom' && !/^[a-z][a-z0-9_]*$/i.test(data.customCatId)) {
     errs.push(t('val_custom_cat'));
   }
 
   // Check at least one ideology has a name
-  const hasAnyName = IDEOLOGIES.some(i => val(`name-${i}`));
+  const hasAnyName = IDEOLOGIES.some(i => data.ideologies[i].name);
   if (!hasAnyName) {
     errs.push(t('val_ideo_one'));
+  }
+  for (const [list, label] of [[data.triggers, ru ? 'Условие' : 'Trigger'], [data.customEffects, ru ? 'Эффект' : 'Effect']]) {
+    list.forEach((line, index) => {
+      if (!window.ModScript.checkScript(line)) {
+        errs.push(`${label} ${index + 1}${ru ? ': проверьте скобки и кавычки.' : ': check braces and quotes.'}`);
+      }
+    });
+  }
+  if (data.decisionPictureName && !/^[A-Za-z0-9_]+$/.test(data.decisionPictureName) && !decisionImageTga) {
+    errs.push(ru ? 'Иконка решения: укажите идентификатор спрайта.' : 'Decision icon: enter a sprite identifier.');
+  }
+  if (data.categoryPictureMode === 'custom' && !/^GFX_[A-Za-z0-9_]+$/.test(data.categoryPicture)) {
+    errs.push(ru ? 'Изображение категории: укажите идентификатор GFX_.' : 'Category image: enter a GFX_ sprite identifier.');
+  }
+  if (data.categoryPictureMode === 'uploaded' && !categoryImageTga) {
+    errs.push(ru ? 'Загрузите изображение категории или выберите готовый вариант.' : 'Upload a category image or select an existing one.');
+  }
+  if (['decision-cost', 'decision-days', 'decision-remove-days', 'color-r', 'color-g', 'color-b']
+    .some(id => !document.getElementById(id).validity.valid)) {
+    errs.push(ru ? 'Проверьте стоимость, длительность и значения RGB.' : 'Check the cost, duration and RGB values.');
   }
 
   return errs;
 }
 
 // ─── GENERATE PARADOX SCRIPT FILES ────────────
-function generateMod(customModSlug, skipAlert = false) {
-  const errs = validate();
-  if (errs.length > 0 && !skipAlert) {
-    alert('Пожалуйста, заполните обязательные поля для формируемой нации:\n\n• ' + errs.join('\n• '));
-    return null;
-  }
-
-  const data = collectProjectData();
-  if (customModSlug && (!data.modName || data.modName === 'MyCosmeticMod')) {
-    data.modName = customModSlug;
-  }
-  if (!data.cosmeticTag) data.cosmeticTag = 'FORMABLE_STATE';
-  if (!data.decisionName) data.decisionName = 'Создать ' + data.cosmeticTag;
-  if (currentScope === 'specific' && (!data.ownerTags || data.ownerTags.length === 0)) {
-    data.scope = 'all';
-  }
-  const hasIdeo = IDEOLOGIES.some(i => data.ideologies && data.ideologies[i] && data.ideologies[i].name);
-  if (!hasIdeo && data.ideologies && data.ideologies.democratic) {
-    data.ideologies.democratic.name = data.cosmeticTag;
-    data.ideologies.democratic.adj = data.cosmeticTag;
-  }
-  const rawFolderName = customModSlug || data.modName;
-  const modFolder = getSafeModName(rawFolderName, 'CustomMod');
-  const scriptSlug = slugify(data.modName || modFolder);
-  const modSlug = scriptSlug;
+function generateFiles(modFolder, data) {
+  const scriptSlug = modFolder.toLowerCase();
   const cosTag = data.cosmeticTag;
   const ownerTags = parseOwnerTags(data.ownerTag);
   let decId = '';
@@ -3252,22 +3199,18 @@ function generateMod(customModSlug, skipAlert = false) {
   const spriteEntries = [];
 
   // 4a. Category Banner Picture Sprite (500x120 TGA)
-  const isUploadedCategoryPic = (data.categoryPictureMode === 'uploaded') || (categoryImageTga !== null);
+  const isUploadedCategoryPic = data.categoryPictureMode === 'uploaded';
   if (categoryImageTga && isUploadedCategoryPic) {
     const rawPicName = (data.categoryCustomSpriteName || `cat_picture_${scriptSlug}`).replace(/[^a-zA-Z0-9_]/g, '');
     categorySpriteName = rawPicName.startsWith('GFX_') ? rawPicName : `GFX_${rawPicName}`;
     categoryImageFileName = `decision_${rawPicName.replace(/^GFX_decision_|^GFX_/, '')}.tga`;
 
     spriteEntries.push(`\tspriteType = {\n\t\tname = "${categorySpriteName}"\n\t\ttexturefile = "gfx/interface/decisions/${categoryImageFileName}"\n\t}`);
-  } else if (data.categoryPicture && (data.categoryPicture.startsWith('GFX_custom_') || data.categoryPictureMode === 'custom')) {
-    categorySpriteName = data.categoryPicture.startsWith('GFX_') ? data.categoryPicture : `GFX_${data.categoryPicture}`;
-    const texName = categorySpriteName.replace(/^GFX_/, '');
-    spriteEntries.push(`\tspriteType = {\n\t\tname = "${categorySpriteName}"\n\t\ttexturefile = "gfx/interface/decisions/${texName}.dds"\n\t}`);
   } else if (data.categoryPicture) {
     categorySpriteName = data.categoryPicture;
   }
 
-  // 3. Category Definition File (00_${modSlug}_categories.txt)
+  // 3. Category Definition File (00_${scriptSlug}_categories.txt)
   const effectiveCatPicture = categorySpriteName || data.categoryPicture || '';
   const catPictureLine = effectiveCatPicture ? `\n\tpicture = ${effectiveCatPicture}` : '';
   const catContent = `${categoryId} = {
@@ -3285,13 +3228,7 @@ function generateMod(customModSlug, skipAlert = false) {
 
     spriteEntries.push(`\tspriteType = {\n\t\tname = "${spriteName}"\n\t\ttexturefile = "gfx/interface/decisions/${customIconFileName}"\n\t}`);
   } else if (data.decisionPictureName && data.decisionPictureName.trim() !== '') {
-    const cleanName = data.decisionPictureName.trim();
-    if (cleanName.startsWith('GFX_') || cleanName.startsWith('generic_')) {
-      decisionIcon = cleanName;
-    } else {
-      decisionIcon = `GFX_${cleanName}`;
-      spriteEntries.push(`\tspriteType = {\n\t\tname = "GFX_${cleanName}"\n\t\ttexturefile = "gfx/interface/decisions/${cleanName}.dds"\n\t}`);
-    }
+    decisionIcon = data.decisionPictureName.trim();
   }
 
   const gfxFileContent = spriteEntries.length > 0
@@ -3533,49 +3470,17 @@ ${cosTag}_neutrality = {
   const locRuContent = locRuLines.join('\n') + '\n';
   const locEnContent = locEnLines.join('\n') + '\n';
 
-  // 8. Descriptors (Internal without path=, External with path=)
-  const internalDescContent = `version="${escapePds(data.modVersion)}"
-tags={
-\t"Alternative History"
-\t"Decisions"
-\t"National Focuses"
-\t"Events"
-}
-name="${escapePds(data.modName)}"
-supported_version="${escapePds(data.hoi4version)}"
-`;
-
-  const externalModContent = `version="${escapePds(data.modVersion)}"
-tags={
-\t"Alternative History"
-\t"Decisions"
-\t"National Focuses"
-\t"Events"
-}
-name="${escapePds(data.modName)}"
-supported_version="${escapePds(data.hoi4version)}"
-path="mod/${modFolder}"
-`;
-
   // 9. Store files for ZIP
   const locRuFile = window.sanitizeLocFileName(data.customLocFileName, `${scriptSlug}_l_russian.yml`);
   const locEnFile = window.sanitizeLocFileName(data.customLocFileName, `${scriptSlug}_l_english.yml`);
 
-  // Update tabs labels
-  const fpLocRuEl = document.getElementById('fp-loc-ru');
-  if (fpLocRuEl) fpLocRuEl.textContent = `localisation/russian/${locRuFile} (UTF-8 BOM)`;
-  const fpLocEnEl = document.getElementById('fp-loc-en');
-  if (fpLocEnEl) fpLocEnEl.textContent = `localisation/english/${locEnFile} (UTF-8 BOM)`;
-
-  generatedFiles = {
+  const generatedFiles = {
     text: {
       [`${modFolder}/common/decisions/categories/00_${scriptSlug}_categories.txt`]: catContent,
       [`${modFolder}/common/decisions/${scriptSlug}_decisions.txt`]: decContent,
       [`${modFolder}/common/countries/cosmetic.txt`]: cosmeticContent,
       [`${modFolder}/localisation/russian/${locRuFile}`]: locRuContent,
       [`${modFolder}/localisation/english/${locEnFile}`]: locEnContent,
-      [`${modFolder}/descriptor.mod`]: internalDescContent,
-      [`${modFolder}.mod`]: externalModContent,
       [`${modFolder}/README.md`]: `# ${data.modName}\n\nGenerated with HoI4 Cosmetic Tag Creator for HoI4 ${data.hoi4version}.\n\nInstallation:\n1. Copy the '${modFolder}' folder AND the '${modFolder}.mod' file into:\n   Documents/Paradox Interactive/Hearts of Iron IV/mod/\n2. Enable the mod in the Paradox Launcher 'Playsets' tab.\n`
     },
     tgaFlags: {}
@@ -3629,384 +3534,8 @@ path="mod/${modFolder}"
     generatedFiles.tgaFlags[`${modFolder}/gfx/flags/small/${cosTag}.tga`] = firstTga10;
   }
 
-  // UI Updates
-  const elCat = document.getElementById('code-categories');
-  if (elCat) elCat.textContent = catContent;
-  const elDec = document.getElementById('code-decisions');
-  if (elDec) elDec.textContent = decContent;
-  const elCosm = document.getElementById('code-cosmetic');
-  if (elCosm) elCosm.textContent = cosmeticContent;
-  const elLocRu = document.getElementById('code-loc-ru');
-  if (elLocRu) elLocRu.textContent = locRuContent;
-  const elLocEn = document.getElementById('code-loc-en');
-  if (elLocEn) elLocEn.textContent = locEnContent;
-  const elDesc = document.getElementById('code-descriptor');
-  if (elDesc) elDesc.textContent = internalDescContent;
-
-  const fpCat = document.getElementById('fp-categories');
-  if (fpCat) fpCat.textContent = `common/decisions/categories/00_${scriptSlug}_categories.txt`;
-  const fpDec = document.getElementById('fp-decisions');
-  if (fpDec) fpDec.textContent = `common/decisions/${scriptSlug}_decisions.txt`;
-
-  const elGfx = document.getElementById('code-gfx');
-  const elGfxBar = document.getElementById('code-gfx-bar');
-  const fpGfx = document.getElementById('fp-gfx');
-  if (elGfx && elGfxBar) {
-    if (gfxFileContent) {
-      elGfx.textContent = gfxFileContent;
-      elGfx.style.display = 'block';
-      elGfxBar.style.display = 'flex';
-      if (fpGfx) fpGfx.textContent = `interface/${scriptSlug}_decisions.gfx (Регистрация спрайтов GFX)`;
-    } else {
-      elGfx.style.display = 'none';
-      elGfxBar.style.display = 'none';
-    }
-  }
-
-  buildSummary(baseName);
-  buildFileTree(modFolder, cosTag, Boolean(gfxFileContent), customIconFileName, locRuFile, locEnFile, scriptSlug, categoryImageFileName);
-
-  const dlBtn = document.getElementById('btn-download');
-  if (dlBtn) dlBtn.style.display = 'inline-flex';
-  showToast(t('generated_toast'));
-  showTab('summary');
-
-  // Scroll to results
-  if (document.getElementById('panel-summary')) {
-    document.getElementById('panel-summary').scrollIntoView({ behavior: 'smooth' });
-  }
   return generatedFiles;
 }
-
-// ─── SUMMARY & FILE TREE ──────────────────────
-function buildSummary(baseName) {
-  const d = collectProjectData();
-  const container = document.getElementById('summary-content');
-  if (!container) return;
-
-  const flagCount = Object.values(flagsData).filter(Boolean).length;
-  const ownerTags = parseOwnerTags(d.ownerTag);
-
-  const scopeVal = currentScope === 'all'
-    ? (currentLang === 'ru' ? 'Все страны мира' : 'All Nations Worldwide')
-    : (ownerTags.length > 1
-        ? (currentLang === 'ru' ? `Страны (${ownerTags.length}): ${ownerTags.join(', ')}` : `Countries (${ownerTags.length}): ${ownerTags.join(', ')}`)
-        : (currentLang === 'ru' ? `Только ${ownerTags[0] || d.ownerTag || '—'}` : `Only ${ownerTags[0] || d.ownerTag || '—'}`));
-
-  const categoryId = currentCategoryMode === 'custom'
-    ? (d.customCatId || 'custom_decisions').toLowerCase()
-    : `form_${(d.cosmeticTag || 'custom').toLowerCase()}_category`;
-
-  const coreStates = parseStateIds(d.coreStates);
-  const coreVal = coreStates.length > 0
-    ? (currentLang === 'ru' ? `${coreStates.length} шт. (${coreStates.join(', ')})` : `${coreStates.length} (${coreStates.join(', ')})`)
-    : (currentLang === 'ru' ? 'Не заданы' : 'None');
-
-  const capState = parseInt(d.newCapital, 10);
-  const capVal = (!isNaN(capState) && capState > 0)
-    ? (currentLang === 'ru' ? `Регион ${capState}` : `State ${capState}`)
-    : (currentLang === 'ru' ? 'Без изменений' : 'Unchanged');
-
-  const buffsList = [];
-  if (d.rewardPP) buffsList.push(`${d.rewardPP > 0 ? '+' : ''}${d.rewardPP} PP`);
-  if (d.rewardStability) buffsList.push(`${d.rewardStability > 0 ? '+' : ''}${d.rewardStability}% Stab`);
-  if (d.rewardWarSupport) buffsList.push(`${d.rewardWarSupport > 0 ? '+' : ''}${d.rewardWarSupport}% WS`);
-  if (d.rewardManpower) buffsList.push(`+${d.rewardManpower} MP`);
-  if (Array.isArray(d.customEffects) && d.customEffects.length > 0) {
-    buffsList.push(`+${d.customEffects.length} ${currentLang === 'ru' ? 'эфф.' : 'effects'}`);
-  }
-  const buffsVal = buffsList.length > 0 ? buffsList.join(', ') : (currentLang === 'ru' ? 'Стандартные' : 'Standard');
-
-  const countriesCount = (window.countries && window.countries.length) || 0;
-  const puppetCount = (window.puppetRules && window.puppetRules.length) || 0;
-  const bulkCount = (window.puppetBulkTemplates ? window.puppetBulkTemplates.reduce(function(acc, t) { return acc + (t.selectedTags ? t.selectedTags.length : 0); }, 0) : 0);
-  const totalPuppets = puppetCount + bulkCount;
-  const stateRulesCount = (window.stateNameRules && window.stateNameRules.length) || 0;
-  const cityRulesCount = (window.cityNameRules && window.cityNameRules.length) || 0;
-
-  const items = [
-    [currentLang === 'ru' ? 'Кастомных стран' : 'Custom Countries', countriesCount > 0 ? `${countriesCount} шт.` : (currentLang === 'ru' ? '—' : 'None')],
-    [currentLang === 'ru' ? 'Правил марионеток' : 'Puppet Rules', totalPuppets > 0 ? `${totalPuppets} шт.` : (currentLang === 'ru' ? '—' : 'None')],
-    [currentLang === 'ru' ? 'Регионы и города' : 'States & Cities', (stateRulesCount > 0 || cityRulesCount > 0) ? `${stateRulesCount} рег., ${cityRulesCount} гор.` : (currentLang === 'ru' ? '—' : 'None')],
-    [currentLang === 'ru' ? 'Мод' : 'Mod', d.modName],
-    [currentLang === 'ru' ? 'Версия' : 'Version', d.modVersion],
-    [currentLang === 'ru' ? 'Версия HoI4' : 'HoI4 Version', d.hoi4version],
-    [currentLang === 'ru' ? 'Доступность' : 'Scope', scopeVal],
-    ['Cosmetic Tag', d.cosmeticTag],
-    [currentLang === 'ru' ? 'Категория решений' : 'Category', categoryId],
-    [currentLang === 'ru' ? 'Стоимость' : 'Cost', `${d.cost} PP`],
-    [currentLang === 'ru' ? 'Нац. регионы (Cores)' : 'National Cores', coreVal],
-    [currentLang === 'ru' ? 'Новая столица' : 'New Capital', capVal],
-    [currentLang === 'ru' ? 'Награды и бонусы' : 'Rewards & Buffs', buffsVal],
-    [currentLang === 'ru' ? 'Основное имя' : 'Base Name', baseName || '—'],
-    [currentLang === 'ru' ? 'Цвет на карте' : 'Map Color', `RGB(${d.colorR}, ${d.colorG}, ${d.colorB})`],
-    [currentLang === 'ru' ? 'Флагов создано' : 'Flags Created', `${flagCount} (× 3 ${currentLang === 'ru' ? 'размера' : 'sizes'} = ${flagCount * 3 + (flagCount > 0 ? 3 : 0)} TGA)`]
-  ];
-
-  container.innerHTML = `
-    <div class="summary-grid">
-      ${items.map(([l, v]) => `
-        <div class="summary-card">
-          <div class="summary-card-title">${l}</div>
-          <div class="summary-card-value">${v}</div>
-        </div>
-      `).join('')}
-    </div>
-  `;
-}
-
-function buildFileTree(modFolder, cosTag, hasGfx = false, customIconFileName = null, locRuFile = null, locEnFile = null, scriptSlug = null, categoryImageFileName = null) {
-  const container = document.getElementById('tree-content');
-  if (!container) return;
-
-  const sSlug = scriptSlug || slugify(modFolder);
-  const actualLocRu = locRuFile || `${sSlug}_l_russian.yml`;
-  const actualLocEn = locEnFile || `${sSlug}_l_english.yml`;
-
-  let flagEntries = '';
-  IDEOLOGIES.forEach(i => {
-    if (flagsData[i]) {
-      flagEntries += `│   ├── <span class="tree-f">${cosTag}_${i}.tga</span> <span class="tree-sub">(82×52 TGA 32-bit)</span>\n`;
-    }
-  });
-
-  const hasFlags = Object.values(flagsData).some(Boolean);
-  if (hasFlags) {
-    flagEntries = `│   ├── <span class="tree-f">${cosTag}.tga</span> <span class="tree-sub">(базовый fallback 82×52)</span>\n` + flagEntries;
-  }
-
-  const gfxEntry = hasGfx
-    ? `├── <span class="tree-dir">interface/</span>\n│   └── <span class="tree-f">${sSlug}_decisions.gfx</span> <span class="tree-sub">(регистрация спрайтов GFX)</span>\n`
-    : '';
-
-  let decFiles = '';
-  if (categoryImageFileName) {
-    decFiles += `│   │       ├── <span class="tree-f">${categoryImageFileName}</span> <span class="tree-sub">(баннер категории 500×120 TGA)</span>\n`;
-  }
-  if (decisionImageTga && customIconFileName) {
-    decFiles += `│   │       └── <span class="tree-f">${customIconFileName}</span> <span class="tree-sub">(иконка решения 32×32 TGA)</span>\n`;
-  }
-  const decIconEntry = decFiles
-    ? `│   ├── <span class="tree-dir">interface/</span>\n│   │   └── <span class="tree-dir">decisions/</span>\n${decFiles}`
-    : '';
-
-  container.innerHTML = `
-<div class="file-tree-view">
-<span class="tree-dir">${modFolder}/</span>
-├── <span class="tree-dir">common/</span>
-│   ├── <span class="tree-dir">decisions/</span>
-│   │   ├── <span class="tree-dir">categories/</span>
-│   │   │   └── <span class="tree-f">00_${sSlug}_categories.txt</span> <span class="tree-sub">(определение категории)</span>
-│   │   └── <span class="tree-f">${sSlug}_decisions.txt</span> <span class="tree-sub">(само решение)</span>
-│   ├── <span class="tree-dir">countries/</span>
-│   │   └── <span class="tree-f">cosmetic.txt</span> <span class="tree-sub">(цвета косметического тега)</span>
-├── <span class="tree-dir">localisation/</span>
-│   ├── <span class="tree-f">${actualLocRu}</span>
-│   ├── <span class="tree-f">${actualLocEn}</span>
-│   ├── <span class="tree-dir">russian/</span>
-│   │   └── <span class="tree-f">${actualLocRu}</span>
-│   └── <span class="tree-dir">english/</span>
-│       └── <span class="tree-f">${actualLocEn}</span>
-${gfxEntry}├── <span class="tree-dir">gfx/</span>
-${decIconEntry}│   └── <span class="tree-dir">flags/</span>
-${flagEntries || '│       └── (флаги не загружались)\n'}
-│       ├── <span class="tree-dir">medium/</span> <span class="tree-sub">(41×26 TGA)</span>
-│       └── <span class="tree-dir">small/</span> <span class="tree-sub">(10×7 TGA)</span>
-├── <span class="tree-f">descriptor.mod</span> <span class="tree-sub">(внутри папки мода, без path=)</span>
-└── <span class="tree-f">README.md</span>
-
-<span class="tree-f">${modFolder}.mod</span> <span class="tree-sub">(файл дескриптора с path="mod/${modFolder}", кладется в папку mod)</span>
-</div>
-`;
-}
-
-// ─── ZIP DOWNLOAD ─────────────────────────────
-async function downloadMod() {
-  if (!generatedFiles) return;
-
-  showToast(t('download_toast'));
-  const zip = new JSZip();
-
-  // Add text files
-  for (const [path, content] of Object.entries(generatedFiles.text)) {
-    zip.file(path, content);
-  }
-
-  // Add binary TGA files (flags and 32x32 decision icons)
-  for (const [path, tgaBuf] of Object.entries(generatedFiles.tgaFlags)) {
-    zip.file(path, tgaBuf);
-  }
-
-  const modFolder = getSafeModName(val('mod-name'), 'CosmeticMod');
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${modFolder}.zip`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-
-async function buildAndDownloadMod() {
-  return await window.generateMod();
-  if (typeof window.generateMod === 'function') {
-    return await window.generateMod();
-  }
-  generateMod();
-  await downloadMod();
-}
-
-// ─── COPY HELPER ──────────────────────────────
-function copyCode(elemId) {
-  const el = document.getElementById(elemId);
-  if (!el) return;
-  const text = el.textContent;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => showToast(t('copied_toast')));
-  } else {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    showToast(t('copied_toast'));
-  }
-}
-
-// ─── STARTUP ──────────────────────────────────
-window.addEventListener('DOMContentLoaded', () => {
-  const savedLang = localStorage.getItem('hoi4_cosm_lang');
-  if (savedLang === 'en' || savedLang === 'ru') {
-    currentLang = savedLang;
-  }
-  updateColorPreview();
-});
-
-
-// ─── QUICK PRESETS (1-CLICK TEMPLATES) ────────
-const COSMETIC_PRESETS = {
-  pol_lithuania: {
-    modName: 'Polish-Lithuanian Commonwealth',
-    scope: 'specific',
-    ownerTag: 'POL, LIT, BLR',
-    cosmeticTag: 'POL_LITHUANIA',
-    categoryMode: 'formation',
-    decisionName: 'Восстановить Речь Посполитую',
-    decisionDesc: 'Объединить земли Королевства Польского и Великого княжества Литовского в единую мощную державу.',
-    cost: 50,
-    coreStates: '10, 11, 85, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 110, 188, 189, 190, 191',
-    newCapital: '110',
-    rewardPP: 100,
-    rewardStability: 10,
-    rewardWarSupport: 10,
-    rewardManpower: 50000,
-    colorR: 176, colorG: 81, colorB: 111,
-    triggers: [
-      'controls_state = 10',
-      'controls_state = 11',
-      'controls_state = 85',
-      'controls_state = 110',
-      'is_subject = no'
-    ],
-    ideologies: {
-      democratic: { name: 'Речь Посполитая', adj: 'польско-литовский' },
-      fascism: { name: 'Великая Речь Посполитая', adj: 'польско-литовский' },
-      communism: { name: 'Содружество Наций', adj: 'содружественный' },
-      neutrality: { name: 'Королевство Польско-Литовское', adj: 'польско-литовский' }
-    }
-  },
-  geo_transcaucasia: {
-    modName: 'Transcaucasian Federation',
-    scope: 'specific',
-    ownerTag: 'GEO, ARM, AZR',
-    cosmeticTag: 'GEO_TRANSCAUCASIA',
-    categoryMode: 'formation',
-    decisionName: 'Провозгласить Закавказскую Федерацию',
-    decisionDesc: 'Объединить народы Кавказа в единое федеративное государство.',
-    cost: 50,
-    coreStates: '230, 231, 232, 233, 539',
-    newCapital: '231',
-    rewardPP: 75,
-    rewardStability: 15,
-    rewardWarSupport: 10,
-    rewardManpower: 35000,
-    colorR: 204, colorG: 102, colorB: 0,
-    triggers: [
-      'controls_state = 230',
-      'controls_state = 231',
-      'controls_state = 232',
-      'is_subject = no'
-    ],
-    ideologies: {
-      democratic: { name: 'Закавказская Демократическая Федеративная Республика', adj: 'закавказский' },
-      fascism: { name: 'Кавказская Империя', adj: 'кавказский' },
-      communism: { name: 'Закавказская Социалистическая Федерация', adj: 'закавказский' },
-      neutrality: { name: 'Закавказская Конфедерация', adj: 'закавказский' }
-    }
-  },
-  ger_empire: {
-    modName: 'German Empire Restoration',
-    scope: 'specific',
-    ownerTag: 'GER',
-    cosmeticTag: 'GER_EMPIRE',
-    categoryMode: 'formation',
-    decisionName: 'Восстановить Германскую Империю',
-    decisionDesc: 'Возродить великую Германскую Империю и восстановить исторические границы.',
-    cost: 75,
-    coreStates: '5, 42, 64, 67, 68',
-    newCapital: '64',
-    rewardPP: 120,
-    rewardStability: 15,
-    rewardWarSupport: 15,
-    rewardManpower: 100000,
-    colorR: 128, colorG: 128, colorB: 128,
-    triggers: [
-      'controls_state = 64',
-      'controls_state = 5',
-      'has_government = neutrality',
-      'is_subject = no'
-    ],
-    ideologies: {
-      democratic: { name: 'Германская Федеративная Империя', adj: 'германский' },
-      fascism: { name: 'Великий Германский Рейх', adj: 'германский' },
-      communism: { name: 'Германская Народная Республика', adj: 'германский' },
-      neutrality: { name: 'Германская Империя', adj: 'имперский' }
-    }
-  },
-  sov_empire: {
-    modName: 'Russian Empire Restoration',
-    scope: 'specific',
-    ownerTag: 'SOV',
-    cosmeticTag: 'SOV_EMPIRE',
-    categoryMode: 'formation',
-    decisionName: 'Возродить Российскую Империю',
-    decisionDesc: 'Восстановить историческую Российскую Империю и восстановить престол.',
-    cost: 100,
-    coreStates: '195, 208, 219, 237, 243',
-    newCapital: '195',
-    rewardPP: 150,
-    rewardStability: 20,
-    rewardWarSupport: 15,
-    rewardManpower: 200000,
-    colorR: 64, colorG: 128, colorB: 0,
-    triggers: [
-      'controls_state = 195',
-      'controls_state = 219',
-      'has_government = neutrality',
-      'is_subject = no'
-    ],
-    ideologies: {
-      democratic: { name: 'Российская Республика', adj: 'российский' },
-      fascism: { name: 'Всероссийская Империя', adj: 'российский' },
-      communism: { name: 'Союз Советских Республик', adj: 'советский' },
-      neutrality: { name: 'Российская Империя', adj: 'имперский' }
-    }
-  }
-};
 
 function cosm_applyPreset(key) {
   const p = COSMETIC_PRESETS[key];
@@ -4033,8 +3562,6 @@ window.addCustomEffect = addCustomEffect;
 window.toggleCheatCategory = toggleCheatCategory;
 window.collapseAllCategories = collapseAllCheatCategories;
 window.expandAllCategories = expandAllCheatCategories;
-window.buildAndDownloadMod = buildAndDownloadMod;
-window.cosm_buildAndDownloadMod = buildAndDownloadMod;
 
 window.cosm_addTrigger = addTrigger;
 window.cosm_getTriggers = getTriggers;
@@ -4093,27 +3620,6 @@ window.cosm_saveCurrentToLibrary = saveCurrentToLibrary;
 window.cosm_renderProjectsList = renderProjectsList;
 window.cosm_loadProjectFromLibrary = loadProjectFromLibrary;
 window.cosm_deleteProjectFromLibrary = deleteProjectFromLibrary;
-window.cosm_showTab = showTab;
-window.cosm_generateMod = function() {
-  if (typeof window.generateModFilesOnly === 'function') {
-    return window.generateModFilesOnly();
-  }
-  generateMod();
-};
-window.cosm_downloadMod = function() {
-  if (typeof window.generateMod === 'function') {
-    return window.generateMod(true);
-  }
-  return buildAndDownloadMod();
-};
-window.cosm_buildAndDownloadMod = function() {
-  if (typeof window.generateMod === 'function') {
-    return window.generateMod(true);
-  }
-  return buildAndDownloadMod();
-};
-window.cosm_copyCode = copyCode;
-
 function hasCosmeticData() {
   const d = collectProjectData();
   const hasTag = Boolean(d && d.cosmeticTag && d.cosmeticTag.trim());
@@ -4179,9 +3685,7 @@ window.CosmeticCreator = {
   },
   resetProject: resetToDefaultCosmeticState,
   hasCosmeticData: hasCosmeticData,
-  generateFiles: function(customModSlug) {
-    return generateMod(customModSlug, true);
-  },
+  generateFiles: generateFiles,
   validate: validate
 };
 })();

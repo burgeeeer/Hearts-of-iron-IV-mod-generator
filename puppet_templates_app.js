@@ -81,7 +81,7 @@ function mkDefaultPuppetBulkTemplate(overlord) {
         ideology: 'all',
         mode: 'all', // 'all' (all 439 game countries) or 'custom' (user specified tags)
         customTagsInput: '',
-        selectedTags: getCountriesDb().map(function(c) { return c.tag; }),
+        selectedTags: [],
         tagSearchQuery: '',
         showTagList: false
     };
@@ -305,9 +305,7 @@ function renderPuppetBulkSection() {
                 tmpl.patternEn = autoDeriveEnglishPattern(tmpl.patternRu, tmpl.overlord);
             }
             if (!tmpl.mode) tmpl.mode = 'all';
-            if (!tmpl.selectedTags || !tmpl.selectedTags.length) {
-                tmpl.selectedTags = db.map(function(c) { return c.tag; });
-            }
+            if (!Array.isArray(tmpl.selectedTags)) tmpl.selectedTags = [];
 
             var card = document.createElement('div');
             card.className = 'dynamic-card puppet-bulk-card';

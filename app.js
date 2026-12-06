@@ -92,11 +92,11 @@ var autonomyLevels = [
 var i18n = {
     english: {
         title: "HoI4 Mod Generator",
-        nav_gen_countries: "1. Countries & Flags",
-        nav_gen_puppets: "2. Puppets (Single)",
-        nav_gen_puppet_bulk: "3. Puppets for All Countries",
-        nav_gen_states: "4. States",
-        nav_gen_cities: "5. Cities",
+        nav_gen_countries: "Countries & flags",
+        nav_gen_puppets: "Puppets",
+        nav_gen_puppet_bulk: "Puppet templates",
+        nav_gen_states: "States",
+        nav_gen_cities: "Cities",
         meta_engine: "Engine / Version",
         meta_encoding: "Localisation Encoding",
         meta_summary: "Mod Summary",
@@ -182,11 +182,6 @@ var i18n = {
         invalidCityRule: "Fill in Province ID, Controller tag and New city name first.",
         footerWorkshop: "Mod on Workshop",
         footerSource: "Source Code",
-        onlineNow: "Online right now:",
-        onlineUsers: "Users:",
-        onlineGuests: "Guests:",
-        onlineMobile: "Mobile:",
-        onlineRobots: "Robots:",
 
         // Custom Localisation File
         locFileNameLabel: "Country Localisation File:",
@@ -266,11 +261,11 @@ var i18n = {
     },
     russian: {
         title: "HOI4 Mod Generator",
-        nav_gen_countries: "1. Страны и флаги",
-        nav_gen_puppets: "2. Марионетки (поштучно)",
-        nav_gen_puppet_bulk: "3. Марионетки для всех стран",
-        nav_gen_states: "4. Регионы",
-        nav_gen_cities: "5. Города",
+        nav_gen_countries: "Страны и флаги",
+        nav_gen_puppets: "Марионетки",
+        nav_gen_puppet_bulk: "Шаблоны марионеток",
+        nav_gen_states: "Регионы",
+        nav_gen_cities: "Города",
         meta_engine: "Версия / Движок",
         meta_encoding: "Кодировка локализации",
         meta_summary: "Сводка мода",
@@ -352,11 +347,6 @@ var i18n = {
         invalidCityRule: "Заполни ID провинции, тег и название перед добавлением.",
         footerWorkshop: "Мод в мастерской",
         footerSource: "Исходный код сайта",
-        onlineNow: "Сейчас на сайте:",
-        onlineUsers: "Пользователей:",
-        onlineGuests: "Гостей:",
-        onlineMobile: "Мобильных:",
-        onlineRobots: "Роботов:",
 
         // Пользовательский файл локализации
         locFileNameLabel: "Файл локализации стран:",
@@ -469,220 +459,6 @@ function toggleSection(el) {
     if (card) card.classList.toggle('collapsed');
 }
 
-/* Онлайн-счётчик пользователей (как на saharina.ru) */
-var OnlineCounter = {
-    state: {
-        total: 0,
-        users: 0,
-        guests: 0,
-        mobile: 0,
-        robots: 0
-    },
-    timerId: null,
-    isUserActive: false,
-    isMobile: false,
-
-    init: function() {
-        this.isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-            (window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
-
-        this.checkUserActivity();
-        this.bindActivityListeners();
-        this.calculateOnline();
-        this.render();
-
-        var self = this;
-        if (this.timerId) clearInterval(this.timerId);
-        this.timerId = setInterval(function() {
-            self.tick();
-        }, 22000 + Math.floor(Math.random() * 8000));
-
-        window.addEventListener('storage', function(e) {
-            if (e.key === 'hoi4_online_counter_state') {
-                try {
-                    var remote = JSON.parse(e.newValue);
-                    if (remote && remote.total) {
-                        self.state = remote;
-                        self.render();
-                    }
-                } catch(err) {}
-            }
-        });
-    },
-
-    checkUserActivity: function() {
-        try {
-            if (localStorage.getItem('hoi4_user_activated') === '1' ||
-                (countries && countries.length > 1) ||
-                (countries && countries[0] && (countries[0].tag || countries[0].normalTag || (countries[0].fascism && countries[0].fascism.baseName)))) {
-                this.isUserActive = true;
-            }
-        } catch(e) {}
-    },
-
-    markUserActive: function() {
-        if (!this.isUserActive) {
-            this.isUserActive = true;
-            try { localStorage.setItem('hoi4_user_activated', '1'); } catch(e) {}
-            if (this.state.guests > 1) {
-                this.state.guests--;
-                this.state.users++;
-                this.saveState();
-                this.render();
-            }
-        }
-    },
-
-    bindActivityListeners: function() {
-        var self = this;
-        var onUserEvent = function() {
-            self.markUserActive();
-        };
-        window.addEventListener('input', onUserEvent, { passive: true, once: true });
-        window.addEventListener('change', onUserEvent, { passive: true, once: true });
-    },
-
-    calculateOnline: function() {
-        var cached = null;
-        try {
-            var raw = localStorage.getItem('hoi4_online_counter_state');
-            var rawTime = localStorage.getItem('hoi4_online_counter_time');
-            if (raw && rawTime && (Date.now() - parseInt(rawTime, 10) < 180000)) {
-                cached = JSON.parse(raw);
-            }
-        } catch(e) {}
-
-        if (cached && cached.total > 0) {
-            this.state = cached;
-            this.ensureLogicalConsistency();
-            return;
-        }
-
-        var hour = new Date().getHours();
-        var hourFactors = [
-            0.65, 0.55, 0.45, 0.40, 0.40, 0.45,
-            0.55, 0.70, 0.85, 0.95, 1.05, 1.10,
-            1.15, 1.10, 1.15, 1.20, 1.25, 1.30,
-            1.40, 1.45, 1.40, 1.30, 1.10, 0.85
-        ];
-        var factor = hourFactors[hour] || 1.0;
-
-        var baseTotal = Math.round((28 + Math.floor(Math.random() * 24)) * factor);
-        if (baseTotal < 12) baseTotal = 12;
-
-        var userRatio = 0.12 + Math.random() * 0.10;
-        var users = Math.max(1, Math.round(baseTotal * userRatio));
-        if (this.isUserActive && users < 1) users = 1;
-        var guests = baseTotal - users;
-
-        var mobileRatio = 0.32 + Math.random() * 0.14;
-        var mobile = Math.round(baseTotal * mobileRatio);
-        if (this.isMobile && mobile < 1) mobile = 1;
-
-        var robots = 2 + Math.floor(Math.random() * 7);
-
-        this.state = {
-            total: baseTotal,
-            users: users,
-            guests: guests,
-            mobile: mobile,
-            robots: robots
-        };
-
-        this.saveState();
-    },
-
-    ensureLogicalConsistency: function() {
-        if (this.state.total !== this.state.users + this.state.guests) {
-            this.state.total = this.state.users + this.state.guests;
-        }
-        if (this.state.mobile > this.state.total) {
-            this.state.mobile = Math.max(1, Math.round(this.state.total * 0.35));
-        }
-    },
-
-    tick: function() {
-        var delta = Math.floor(Math.random() * 5) - 2;
-        var newTotal = this.state.total + delta;
-        if (newTotal < 10) newTotal = 10;
-        if (newTotal > 150) newTotal = 150;
-
-        var userDelta = 0;
-        if (Math.random() > 0.7) {
-            userDelta = Math.random() > 0.5 ? 1 : -1;
-        }
-        var newUsers = Math.max(1, this.state.users + userDelta);
-        var newGuests = Math.max(2, newTotal - newUsers);
-        newTotal = newUsers + newGuests;
-
-        var mobileDelta = Math.floor(Math.random() * 3) - 1;
-        var newMobile = Math.max(this.isMobile ? 1 : 0, Math.min(newTotal, this.state.mobile + mobileDelta));
-
-        var robotsDelta = Math.random() > 0.8 ? (Math.random() > 0.5 ? 1 : -1) : 0;
-        var newRobots = Math.max(1, Math.min(15, this.state.robots + robotsDelta));
-
-        this.state = {
-            total: newTotal,
-            users: newUsers,
-            guests: newGuests,
-            mobile: newMobile,
-            robots: newRobots
-        };
-
-        this.saveState();
-        this.render();
-    },
-
-    saveState: function() {
-        try {
-            localStorage.setItem('hoi4_online_counter_state', JSON.stringify(this.state));
-            localStorage.setItem('hoi4_online_counter_time', Date.now().toString());
-        } catch(e) {}
-    },
-
-    render: function() {
-        var setVal = function(id, val) {
-            var el = document.getElementById(id);
-            if (!el) return;
-            var oldVal = el.textContent;
-            var strVal = String(val);
-            if (oldVal && oldVal !== '0' && oldVal !== strVal) {
-                el.textContent = strVal;
-                el.classList.add('changed');
-                setTimeout(function() {
-                    el.classList.remove('changed');
-                }, 400);
-            } else {
-                el.textContent = strVal;
-            }
-        };
-
-        setVal('onlineCounterTotal', this.state.total);
-        setVal('onlineCountUsers', this.state.users);
-        setVal('onlineCountGuests', this.state.guests);
-        setVal('onlineCountMobile', this.state.mobile);
-        setVal('onlineCountRobots', this.state.robots);
-    },
-
-    updateLanguage: function(t) {
-        if (!t) return;
-        var titleEl = document.getElementById('onlineCounterTitle');
-        if (titleEl && t.onlineNow) titleEl.textContent = t.onlineNow;
-
-        var uLabel = document.getElementById('onlineLabelUsers');
-        if (uLabel && t.onlineUsers) uLabel.textContent = t.onlineUsers;
-
-        var gLabel = document.getElementById('onlineLabelGuests');
-        if (gLabel && t.onlineGuests) gLabel.textContent = t.onlineGuests;
-
-        var mLabel = document.getElementById('onlineLabelMobile');
-        if (mLabel && t.onlineMobile) mLabel.textContent = t.onlineMobile;
-
-        var rLabel = document.getElementById('onlineLabelRobots');
-        if (rLabel && t.onlineRobots) rLabel.textContent = t.onlineRobots;
-    }
-};
-
 document.addEventListener('DOMContentLoaded', function() {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem('hoi4modData')); } catch(e) {}
@@ -716,9 +492,6 @@ document.addEventListener('DOMContentLoaded', function() {
     onLocConfigChange();
     if (typeof updateUnifiedSummaryText === 'function') {
         updateUnifiedSummaryText();
-    }
-    if (window.OnlineCounter && typeof window.OnlineCounter.init === 'function') {
-        window.OnlineCounter.init();
     }
     setupEditorUsability();
 });
@@ -942,7 +715,6 @@ function applyLang(lang) {
     if (tb) tb.innerText = lang === 'english' ? 'RU' : 'EN';
 
     var t = i18n[lang];
-    document.getElementById('titleText').innerText = t.title;
     document.getElementById('modNameLabel').innerText = t.modName;
 
     var nmDesc = document.getElementById('modNameDesc');
@@ -1099,18 +871,15 @@ function applyLang(lang) {
     document.getElementById('cityDesc').innerText = t.cityDesc;
     document.getElementById('cityAddBtn').innerText = '＋ ' + t.addCityRule;
     var bgd = document.getElementById('btnSection4DownloadText');
-    if (bgd) bgd.innerText = (lang === 'english' ? 'Generate Unified Mod (.zip)' : 'Сгенерировать единый мод (.zip)');
+    if (bgd) bgd.innerText = lang === 'english' ? 'Download ZIP' : 'Скачать ZIP';
     var bgf = document.getElementById('btnGenFilesText');
-    if (bgf) bgf.innerText = (lang === 'english' ? 'Generate Mod Files' : 'Сгенерировать файлы мода');
+    if (bgf) bgf.innerText = lang === 'english' ? 'Preview files' : 'Предпросмотр';
 
     var fwl = document.getElementById('footerWorkshopLink');
     var fsl = document.getElementById('footerSourceLink');
     if (fwl) fwl.textContent = t.footerWorkshop;
     if (fsl) fsl.textContent = t.footerSource;
 
-    if (window.OnlineCounter && typeof window.OnlineCounter.updateLanguage === 'function') {
-        window.OnlineCounter.updateLanguage(t);
-    }
 
     renderCountries();
     renderPuppetRules();
@@ -1126,13 +895,14 @@ function applyLang(lang) {
     if (lmg) lmg.textContent = isRu ? 'Страны и марионетки' : 'Countries & Puppets';
     var lmc = document.getElementById('labelModeCosmetic');
     var ngp = document.getElementById('navGenPreview');
-    if (ngp) ngp.textContent = isRu ? '6. Сборка и экспорт' : '6. Build & Export';
+    if (ngp) ngp.textContent = isRu ? 'Файлы мода' : 'Mod files';
     var fdl = document.getElementById('footerDesktopLink');
     if (fdl) fdl.textContent = isRu ? 'Скачать Desktop (.exe)' : 'Download Desktop (.exe)';
     if (lmc) lmc.textContent = isRu ? 'Формируемые нации и решения' : 'Formable Nations & Decisions';
     if (window.CosmeticCreator && typeof window.CosmeticCreator.applyLang === 'function') {
         window.CosmeticCreator.applyLang(isRu ? 'ru' : 'en');
     }
+    window.updateStudioLanguage?.();
 
     saveData();
 }
@@ -2518,9 +2288,9 @@ async function importModZip(zip) {
 
     // Step 2.1: Parse custom_puppets.txt first so we know all puppet rules & cosmetic tags
     var puppetRuleMap = {};
-    var puppetFiles = zip.file(/custom_puppets\.txt$/i);
+    var puppetFiles = zip.file(/(?:custom_puppets|_puppet_effects)\.txt$/i);
     if (puppetFiles.length) {
-        var pText = await puppetFiles[0].async('text');
+        var pText = (await Promise.all(puppetFiles.map(file => file.async('text')))).join('\n');
         var pRegex = /limit\s*=\s*\{\s*ROOT\s*=\s*\{\s*OR\s*=\s*\{(?:\s*tag\s*=\s*([A-Za-z0-9_]+))[^}]*\}\s*\}\s*FROM\s*=\s*\{\s*OR\s*=\s*\{(?:\s*tag\s*=\s*([A-Za-z0-9_]+))[^}]*\}\s*\}\s*\}\s*ROOT\s*=\s*\{\s*set_cosmetic_tag\s*=\s*([A-Za-z0-9_]+)\s*\}/gs;
         var pMatch;
         while ((pMatch = pRegex.exec(pText)) !== null) {
@@ -2598,6 +2368,14 @@ async function importModZip(zip) {
                 var pm2 = b.match(/set_province_name\s*=\s*\{\s*id\s*=\s*(\d+)/);
                 var pId = (pm1 && pm1[1]) || (pm2 && pm2[1]);
                 if (pId) stateProvinceMap[pId] = sId;
+            }
+        }
+    }
+    for (const file of zip.file(/_rename_effects\.txt$/i)) {
+        const text = await file.async('text');
+        for (const block of text.matchAll(/^[a-z0-9_]+_rename_(\d+)\s*=\s*\{([\s\S]*?)^\}/gm)) {
+            for (const province of block[2].matchAll(/set_province_name\s*=\s*\{\s*id\s*=\s*(\d+)/g)) {
+                stateProvinceMap[province[1]] = block[1];
             }
         }
     }
@@ -3007,7 +2785,13 @@ function showToast(msg) {
 }
 
 function addLocLine(lines, key, val) {
-    lines.push(' ' + key + ':0 "' + escapeParadoxText(val) + '"');
+    lines.set(key, escapeParadoxText(val));
+}
+
+function formatLocalisation(language, lines) {
+    return '\uFEFFl_' + language + ':\n' + Array.from(lines, function(entry) {
+        return ' ' + entry[0] + ':0 \"' + entry[1] + '\"\n';
+    }).join('');
 }
 
 function canvasToTGA(canvas) {
@@ -3038,349 +2822,64 @@ function canvasToTGA(canvas) {
     return buf;
 }
 
-function buildPuppetOnActions(pRules, pBulk) {
-    var validRules = [];
-    var seen = {};
-
-    function addRule(ov, tg) {
-        ov = String(ov || '').toUpperCase().trim();
-        tg = String(tg || '').toUpperCase().trim();
-        if (!/^[A-Z0-9_]+$/.test(ov) || !/^[A-Z0-9]{3}$/.test(tg)) return;
-        var key = tg + '_' + ov;
-        if (!seen[key]) {
-            seen[key] = true;
-            validRules.push({ tag: tg, overlord: ov, cosTag: key });
-        }
-    }
-
-    if (pRules && pRules.length) {
-        for (var i = 0; i < pRules.length; i++) {
-            addRule(pRules[i].overlord, pRules[i].tag);
-        }
-    }
-
-    if (pBulk && pBulk.length) {
-        for (var b = 0; b < pBulk.length; b++) {
-            var bTmpl = pBulk[b];
-            var bOv = bTmpl.overlord;
-            if (!bOv || !bTmpl.selectedTags) continue;
-            for (var st = 0; st < bTmpl.selectedTags.length; st++) {
-                addRule(bOv, bTmpl.selectedTags[st]);
-            }
-        }
-    }
-
-    if (!validRules.length) return '';
-
-    function getOverlordCond(ov) {
-        var tags = [ov];
-        if (ov === 'EUR' && tags.indexOf('EUR_UNIFIED') === -1) tags.push('EUR_UNIFIED');
-        if (ov === 'EUR_UNIFIED' && tags.indexOf('EUR') === -1) tags.push('EUR');
-
-        var conds = [];
-        for (var t = 0; t < tags.length; t++) {
-            if (/^[A-Z0-9]{3}$/.test(tags[t])) {
-                conds.push('tag = ' + tags[t]);
-                conds.push('original_tag = ' + tags[t]);
-            }
-            conds.push('has_cosmetic_tag = ' + tags[t]);
-        }
-        return conds;
-    }
-
-    var lines = [
-        'on_actions = {',
-        '    # Automatic cosmetic tag application when puppeted (supports normal and cosmetic overlords)',
-        '    on_puppet = {',
-        '        effect = {'
-    ];
-
-    for (var i = 0; i < validRules.length; i++) {
-        var vr = validRules[i];
-        var ovConds = getOverlordCond(vr.overlord);
-
-        lines.push('            if = {');
-        lines.push('                limit = {');
-        lines.push('                    ROOT = {');
-        lines.push('                        OR = {');
-        lines.push('                            tag = ' + vr.tag);
-        lines.push('                            original_tag = ' + vr.tag);
-        lines.push('                            has_cosmetic_tag = ' + vr.tag);
-        lines.push('                        }');
-        lines.push('                    }');
-        lines.push('                    FROM = {');
-        lines.push('                        OR = {');
-        for (var c = 0; c < ovConds.length; c++) {
-            lines.push('                            ' + ovConds[c]);
-        }
-        lines.push('                        }');
-        lines.push('                    }');
-        lines.push('                }');
-        lines.push('                ROOT = { set_cosmetic_tag = ' + vr.cosTag + ' }');
-        lines.push('            }');
-    }
-
-    lines.push('        }');
-    lines.push('    }');
-    lines.push('    on_release_as_puppet = {');
-    lines.push('        effect = {');
-
-    for (var i = 0; i < validRules.length; i++) {
-        var vr = validRules[i];
-        var ovConds = getOverlordCond(vr.overlord);
-
-        lines.push('            if = {');
-        lines.push('                limit = {');
-        lines.push('                    ROOT = {');
-        lines.push('                        OR = {');
-        lines.push('                            tag = ' + vr.tag);
-        lines.push('                            original_tag = ' + vr.tag);
-        lines.push('                            has_cosmetic_tag = ' + vr.tag);
-        lines.push('                        }');
-        lines.push('                    }');
-        lines.push('                    FROM = {');
-        lines.push('                        OR = {');
-        for (var c = 0; c < ovConds.length; c++) {
-            lines.push('                            ' + ovConds[c]);
-        }
-        lines.push('                        }');
-        lines.push('                    }');
-        lines.push('                }');
-        lines.push('                ROOT = { set_cosmetic_tag = ' + vr.cosTag + ' }');
-        lines.push('            }');
-    }
-
-    lines.push('        }');
-    lines.push('    }');
-    lines.push('    on_startup = {');
-    lines.push('        effect = {');
-
-    for (var i = 0; i < validRules.length; i++) {
-        var vr = validRules[i];
-        var ovConds = getOverlordCond(vr.overlord);
-
-        lines.push('            if = {');
-        lines.push('                limit = {');
-        lines.push('                    ' + vr.tag + ' = {');
-        lines.push('                        is_subject = yes');
-        lines.push('                        OVERLORD = {');
-        lines.push('                            OR = {');
-        for (var c = 0; c < ovConds.length; c++) {
-            lines.push('                                ' + ovConds[c]);
-        }
-        lines.push('                            }');
-        lines.push('                        }');
-        lines.push('                    }');
-        lines.push('                }');
-        lines.push('                ' + vr.tag + ' = { set_cosmetic_tag = ' + vr.cosTag + ' }');
-        lines.push('            }');
-    }
-
-    lines.push('        }');
-    lines.push('    }');
-
-    // Country-specific daily check for immediate response (grouped by tag)
-    var tagDailyMap = {};
-    for (var i = 0; i < validRules.length; i++) {
-        var vr = validRules[i];
-        if (!tagDailyMap[vr.tag]) tagDailyMap[vr.tag] = [];
-        tagDailyMap[vr.tag].push(vr);
-    }
-
-    for (var tg in tagDailyMap) {
-        var rulesForTag = tagDailyMap[tg];
-        lines.push('    on_daily_' + tg + ' = {');
-        lines.push('        effect = {');
-        for (var r = 0; r < rulesForTag.length; r++) {
-            var vr = rulesForTag[r];
-            var ovConds = getOverlordCond(vr.overlord);
-
-            lines.push('            if = {');
-            lines.push('                limit = {');
-            lines.push('                    is_subject = yes');
-            lines.push('                    OVERLORD = {');
-            lines.push('                        OR = {');
-            for (var c = 0; c < ovConds.length; c++) {
-                lines.push('                            ' + ovConds[c]);
-            }
-            lines.push('                        }');
-            lines.push('                    }');
-            lines.push('                    NOT = { has_cosmetic_tag = ' + vr.cosTag + ' }');
-            lines.push('                }');
-            lines.push('                set_cosmetic_tag = ' + vr.cosTag);
-            lines.push('            }');
-            lines.push('            if = {');
-            lines.push('                limit = {');
-            lines.push('                    has_cosmetic_tag = ' + vr.cosTag);
-            lines.push('                    OR = {');
-            lines.push('                        is_subject = no');
-            lines.push('                        NOT = {');
-            lines.push('                            OVERLORD = {');
-            lines.push('                                OR = {');
-            for (var c = 0; c < ovConds.length; c++) {
-                lines.push('                                    ' + ovConds[c]);
-            }
-            lines.push('                                }');
-            lines.push('                            }');
-            lines.push('                        }');
-            lines.push('                    }');
-            lines.push('                }');
-            lines.push('                drop_cosmetic_tag = yes');
-            lines.push('            }');
-        }
-        lines.push('        }');
-        lines.push('    }');
-    }
-
-    // Weekly global fallback
-    lines.push('    on_weekly = {');
-    lines.push('        effect = {');
-    for (var i = 0; i < validRules.length; i++) {
-        var vr = validRules[i];
-        var ovConds = getOverlordCond(vr.overlord);
-
-        lines.push('            # ' + vr.tag + ' as puppet of ' + vr.overlord);
-        lines.push('            if = {');
-        lines.push('                limit = {');
-        lines.push('                    ' + vr.tag + ' = {');
-        lines.push('                        is_subject = yes');
-        lines.push('                        OVERLORD = {');
-        lines.push('                            OR = {');
-        for (var c = 0; c < ovConds.length; c++) {
-            lines.push('                                ' + ovConds[c]);
-        }
-        lines.push('                            }');
-        lines.push('                        }');
-        lines.push('                        NOT = { has_cosmetic_tag = ' + vr.cosTag + ' }');
-        lines.push('                    }');
-        lines.push('                }');
-        lines.push('                ' + vr.tag + ' = { set_cosmetic_tag = ' + vr.cosTag + ' }');
-        lines.push('            }');
-        lines.push('            if = {');
-        lines.push('                limit = {');
-        lines.push('                    ' + vr.tag + ' = {');
-        lines.push('                        has_cosmetic_tag = ' + vr.cosTag);
-        lines.push('                        OR = {');
-        lines.push('                            is_subject = no');
-        lines.push('                            NOT = {');
-        lines.push('                                OVERLORD = {');
-        lines.push('                                    OR = {');
-        for (var c = 0; c < ovConds.length; c++) {
-            lines.push('                                        ' + ovConds[c]);
-        }
-        lines.push('                                    }');
-        lines.push('                                }');
-        lines.push('                            }');
-        lines.push('                        }');
-        lines.push('                    }');
-        lines.push('                }');
-        lines.push('                ' + vr.tag + ' = { drop_cosmetic_tag = yes }');
-        lines.push('            }');
-    }
-    lines.push('        }');
-    lines.push('    }');
-    lines.push('}');
-    return lines.join('\n');
-}
-
-function buildOnActions(sRules, cRules) {
-    var sg = {};
-    var cg = {};
-
-    for (var i = 0; i < sRules.length; i++) {
-        var r = sRules[i];
-        var sid = String(r.stateId).trim();
-        var ct = String(r.controllerTag).toUpperCase().trim();
-        var nm = String(r.name).trim();
-        if (!/^[1-9]\d*$/.test(sid) || !/^[A-Z0-9_]+$/.test(ct) || !nm) continue;
-        if (!sg[sid]) sg[sid] = [];
-        sg[sid].push({ tag: ct, loc: ct + '_STATE_' + sid });
-    }
-
-    for (var j = 0; j < cRules.length; j++) {
-        var cr = cRules[j];
-        var csid = String(cr.stateId).trim();
-        var pid = String(cr.provinceId).trim();
-        var cct = String(cr.controllerTag).toUpperCase().trim();
-        var cnm = String(cr.name).trim();
-        if (!/^[1-9]\d*$/.test(csid) || !/^[1-9]\d*$/.test(pid) || !/^[A-Z0-9_]+$/.test(cct) || !cnm) continue;
-        if (!cg[csid]) cg[csid] = [];
-        cg[csid].push({ pid: pid, tag: cct, loc: cct + '_VICTORY_POINTS_' + pid });
-    }
-
-    if (!Object.keys(sg).length && !Object.keys(cg).length) return '';
-
-    var lines = [
-        'on_actions = {',
-        '    on_state_control_changed = {',
-        '        effect = {'
-    ];
-
-    var sids = Object.keys(sg);
-    for (var si = 0; si < sids.length; si++) {
-        var sid2 = sids[si];
-        lines.push('            # State ' + sid2);
-        lines.push('            if = {');
-        lines.push('                limit = { FROM.FROM = { state = ' + sid2 + ' } }');
-        lines.push('                FROM.FROM = { reset_state_name = yes }');
-        for (var ri = 0; ri < sg[sid2].length; ri++) {
-            var cTag = sg[sid2][ri].tag;
-            lines.push('                if = {');
-            lines.push('                    limit = {');
-            lines.push('                        OR = {');
-            if (/^[A-Z0-9]{3}$/.test(cTag)) {
-                lines.push('                            tag = ' + cTag);
-                lines.push('                            original_tag = ' + cTag);
-            }
-            lines.push('                            has_cosmetic_tag = ' + cTag);
-            if (cTag === 'EUR') lines.push('                            has_cosmetic_tag = EUR_UNIFIED');
-            if (cTag === 'EUR_UNIFIED') lines.push('                            has_cosmetic_tag = EUR');
-            lines.push('                        }');
-            lines.push('                    }');
-            lines.push('                    FROM.FROM = { set_state_name = ' + sg[sid2][ri].loc + ' }');
-            lines.push('                }');
-        }
-        lines.push('            }');
-    }
-
-    var cids = Object.keys(cg);
-    for (var ci = 0; ci < cids.length; ci++) {
-        var cid = cids[ci];
-        lines.push('            # Cities in state ' + cid);
-        lines.push('            if = {');
-        lines.push('                limit = { FROM.FROM = { state = ' + cid + ' } }');
-        for (var k = 0; k < cg[cid].length; k++) {
-            lines.push('                FROM.FROM = { reset_province_name = ' + cg[cid][k].pid + ' }');
-        }
-        for (var m = 0; m < cg[cid].length; m++) {
-            var cpTag = cg[cid][m].tag;
-            lines.push('                if = {');
-            lines.push('                    limit = {');
-            lines.push('                        OR = {');
-            if (/^[A-Z0-9]{3}$/.test(cpTag)) {
-                lines.push('                            tag = ' + cpTag);
-                lines.push('                            original_tag = ' + cpTag);
-            }
-            lines.push('                            has_cosmetic_tag = ' + cpTag);
-            if (cpTag === 'EUR') lines.push('                            has_cosmetic_tag = EUR_UNIFIED');
-            if (cpTag === 'EUR_UNIFIED') lines.push('                            has_cosmetic_tag = EUR');
-            lines.push('                        }');
-            lines.push('                    }');
-            lines.push('                    FROM.FROM = { set_province_name = { id = ' + cg[cid][m].pid + ' name = ' + cg[cid][m].loc + ' } }');
-            lines.push('                }');
-        }
-        lines.push('            }');
-    }
-
-    lines.push('        }');
-    lines.push('    }');
-    lines.push('}');
-    return lines.join('\n');
-}
-
 function addLoc(arrRu, arrEn, key, val, valEn) {
     addLocLine(arrRu, key, val);
     addLocLine(arrEn, key, (valEn !== undefined ? valEn : val));
+}
+
+function validateExportInputs(bulkEntries) {
+    const ru = currentLang === 'russian';
+    const errors = [];
+    const countriesSeen = new Set();
+    countries.forEach(function(country, index) {
+        const hasFields = Object.values(country.ideologies).some(ideology => Object.values(ideology).some(Boolean));
+        if (!country.tag && !hasFields) return;
+        const pattern = country.tagType === 'cosmetic' ? ModScript.cosmeticTag : ModScript.countryTag;
+        if (!pattern.test(country.tag) || countriesSeen.has(country.tag)) {
+            errors.push((ru ? 'Проверьте тег страны в строке ' : 'Check the country tag in row ') + (index + 1));
+        }
+        countriesSeen.add(country.tag);
+    });
+
+    const singles = [];
+    const puppetKeys = new Set();
+    for (const [index, rule] of puppetRules.entries()) {
+        const tag = String(rule.tag || '').trim().toUpperCase();
+        const overlord = String(rule.overlord || '').trim().toUpperCase();
+        if (!tag && !overlord && !rule.shortName) continue;
+        const key = tag + ':' + overlord;
+        if (!ModScript.countryTag.test(tag) || !ModScript.cosmeticTag.test(overlord) || tag === overlord || puppetKeys.has(key)) {
+            errors.push((ru ? 'Проверьте теги марионетки в строке ' : 'Check the puppet tags in row ') + (index + 1));
+        } else {
+            puppetKeys.add(key);
+            singles.push({ ...rule, tag, overlord, sourceIndex: index });
+        }
+    }
+    const badBulk = [...new Set(bulkEntries.filter(rule =>
+        !ModScript.countryTag.test(rule.tag) || !ModScript.cosmeticTag.test(rule.overlord)
+    ).map(rule => rule.tag + '/' + rule.overlord))];
+    if (badBulk.length) errors.push((ru ? 'Неверные теги в шаблонах: ' : 'Invalid tags in puppet templates: ') + badBulk.join(', '));
+    const bulk = bulkEntries.filter(rule => !puppetKeys.has(rule.tag + ':' + rule.overlord));
+
+    const renameKeys = new Set();
+    const [states, cities] = [stateNameRules, cityNameRules].map((rules, city) => rules.flatMap(function(rule, index) {
+        const stateId = String(rule.stateId || '').trim();
+        const provinceId = String(rule.provinceId || '').trim();
+        const controllerTag = String(rule.controllerTag || '').trim().toUpperCase();
+        const name = String(rule.name || '').trim();
+        if (!stateId && !provinceId && !controllerTag && !name) return [];
+        const key = (city ? 'province:' + provinceId : 'state:' + stateId) + ':' + controllerTag;
+        if (!ModScript.positiveId.test(stateId) || (city && !ModScript.positiveId.test(provinceId)) ||
+            !ModScript.cosmeticTag.test(controllerTag) || !name || renameKeys.has(key)) {
+            const label = city ? (ru ? 'Города' : 'Cities') : (ru ? 'Регионы' : 'States');
+            errors.push(label + (ru ? ', строка ' : ', row ') + (index + 1) + (ru ? ' содержит неполное или повторное правило.' : ' has an incomplete or duplicate rule.'));
+            return [];
+        }
+        renameKeys.add(key);
+        return [{ stateId, provinceId, controllerTag, name }];
+    }));
+
+    return { errors, singles, bulk, states, cities };
 }
 
 async function buildMod(downloadZip) {
@@ -3394,18 +2893,20 @@ async function buildMod(downloadZip) {
     var downloadName = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(safeModName) ? modName : safeModName;
     var descriptorName = escapeParadoxText(modDisplayName);
 
-    // 0. Check if formable decisions / cosmetic tag data exists and generate it
+    const { errors, singles, bulk, states, cities } = validateExportInputs(window.getPuppetBulkExportEntries());
     var cosmeticFiles = null;
-    var hasCosmeticMod = false;
-    if (window.CosmeticCreator && typeof window.CosmeticCreator.hasCosmeticData === 'function' && window.CosmeticCreator.hasCosmeticData()) {
-        var decisionErrors = window.CosmeticCreator.validate();
-        if (decisionErrors.length) {
-            window.switchStudioMode('cosmetic', true);
-            showToast(decisionErrors.join(' · '));
-            return;
-        }
-        cosmeticFiles = window.CosmeticCreator.generateFiles(modName);
-        hasCosmeticMod = Boolean(cosmeticFiles);
+    const hasCosmeticMod = window.CosmeticCreator.hasCosmeticData();
+    const cosmeticProject = window.CosmeticCreator.getProjectData();
+    if (hasCosmeticMod) errors.push(...window.CosmeticCreator.validate(cosmeticProject));
+    if (errors.length) {
+        const validationMessage = document.getElementById('studio-build-error');
+        validationMessage.textContent = errors.join('\n');
+        validationMessage.hidden = false;
+        validationMessage.focus();
+        return;
+    }
+    if (hasCosmeticMod) {
+        cosmeticFiles = window.CosmeticCreator.generateFiles(modName, cosmeticProject);
     }
 
     var zip = new JSZip();
@@ -3421,10 +2922,10 @@ async function buildMod(downloadZip) {
     var fnRu = getEffectiveLocFileNameRu();
     var fnEn = getEffectiveLocFileNameEn();
 
-    var normalLocRu = ['l_russian:'];
-    var normalLocEn = ['l_english:'];
-    var cosmeticLocRu = ['l_russian:'];
-    var cosmeticLocEn = ['l_english:'];
+    var normalLocRu = new Map();
+    var normalLocEn = new Map();
+    var cosmeticLocRu = new Map();
+    var cosmeticLocEn = new Map();
     var hasNormal = false;
     var hasCosmetic = false;
 
@@ -3434,10 +2935,6 @@ async function buildMod(downloadZip) {
         if (!tag) continue;
 
         var isCosmetic = (countries[ci].tagType === 'cosmetic');
-        if (!(isCosmetic ? /^[A-Z0-9_]+$/ : /^[A-Z0-9]{3}$/).test(tag)) {
-            showToast(currentLang === 'english' ? 'Invalid country tag: ' + tag : 'Неверный тег страны: ' + tag);
-            return;
-        }
         var targetRu = isCosmetic ? cosmeticLocRu : normalLocRu;
         var targetEn = isCosmetic ? cosmeticLocEn : normalLocEn;
 
@@ -3498,11 +2995,10 @@ async function buildMod(downloadZip) {
     }
 
     // 2. Puppets (Stored in cosmetic localisation files)
-    for (var pi = 0; pi < puppetRules.length; pi++) {
-        var pr = puppetRules[pi];
-        var pOv = String(pr.overlord || '').toUpperCase().trim();
-        var pTg = String(pr.tag || '').toUpperCase().trim();
-        if (!pOv || !pTg) continue;
+    for (var pr of singles) {
+        var pi = pr.sourceIndex;
+        var pOv = pr.overlord;
+        var pTg = pr.tag;
 
         hasCosmetic = true;
         var pMode = pr.mode || 'short';
@@ -3603,10 +3099,8 @@ async function buildMod(downloadZip) {
     }
 
     // 2b. Bulk Puppet Templates (Worldwide auto-naming)
-    if (typeof window.getPuppetBulkExportEntries === 'function') {
-        var bulkEntries = window.getPuppetBulkExportEntries();
-        for (var bi = 0; bi < bulkEntries.length; bi++) {
-            var be = bulkEntries[bi];
+    if (bulk.length) {
+        for (var be of bulk) {
             var bOv = be.overlord;
             var bTg = be.tag;
             if (!bOv || !bTg) continue;
@@ -3646,62 +3140,50 @@ async function buildMod(downloadZip) {
 
     // Save localisation files directly into target localisation folder with both languages
     if (hasCosmetic) {
-        replaceFolder.file('countries_cosmetic_l_russian.yml', '\uFEFF' + cosmeticLocRu.join('\n') + '\n');
-        replaceFolder.file('countries_cosmetic_l_english.yml', '\uFEFF' + cosmeticLocEn.join('\n') + '\n');
+        replaceFolder.file('countries_cosmetic_l_russian.yml', formatLocalisation('russian', cosmeticLocRu));
+        replaceFolder.file('countries_cosmetic_l_english.yml', formatLocalisation('english', cosmeticLocEn));
     }
 
     // Generate on_actions for puppets
-    var puppetOnAct = buildPuppetOnActions(puppetRules, window.puppetBulkTemplates);
-    if (puppetOnAct) {
-        modFolder.folder('common/on_actions').file('custom_puppets.txt', puppetOnAct + '\n');
+    const puppetScripts = ModScript.compilePuppets([...singles, ...bulk], modName);
+    if (puppetScripts) {
+        modFolder.file('common/on_actions/' + modName + '_custom_puppets.txt', puppetScripts.onActions);
+        modFolder.file('common/scripted_effects/' + modName + '_puppet_effects.txt', puppetScripts.scriptedEffects);
     }
 
-    var vStateRules = stateNameRules.filter(function(r) {
-        return /^[1-9]\d*$/.test(String(r.stateId).trim()) && /^[a-z0-9_]+$/i.test(String(r.controllerTag).trim()) && String(r.name).trim();
-    });
-    var vCityRules = cityNameRules.filter(function(r) {
-        return /^[1-9]\d*$/.test(String(r.stateId).trim()) && /^[1-9]\d*$/.test(String(r.provinceId).trim()) &&
-            /^[a-z0-9_]+$/i.test(String(r.controllerTag).trim()) && String(r.name).trim();
-    });
+    if (states.length || cities.length) {
+        var sLocLinesRu = new Map();
+        var sLocLinesEn = new Map();
+        var vpLocLinesRu = new Map();
+        var vpLocLinesEn = new Map();
 
-    if (vStateRules.length || vCityRules.length) {
-        var sLocLinesRu = ['l_russian:'];
-        var sLocLinesEn = ['l_english:'];
-        var vpLocLinesRu = ['l_russian:'];
-        var vpLocLinesEn = ['l_english:'];
-
-        for (var si = 0; si < vStateRules.length; si++) {
-            var sr = vStateRules[si];
-            var sSid = String(sr.stateId).trim();
-            var sCt = String(sr.controllerTag).toUpperCase().trim();
-            var sNm = String(sr.name).trim();
-            addLoc(sLocLinesRu, sLocLinesEn, sCt + '_STATE_' + sSid, sNm);
+        for (const state of states) {
+            addLoc(sLocLinesRu, sLocLinesEn, state.controllerTag + '_STATE_' + state.stateId, state.name);
         }
 
-        for (var vi = 0; vi < vCityRules.length; vi++) {
-            var vr = vCityRules[vi];
-            var vPid = String(vr.provinceId).trim();
-            var vCt = String(vr.controllerTag).toUpperCase().trim();
-            var vNm = String(vr.name).trim();
-            addLoc(vpLocLinesRu, vpLocLinesEn, vCt + '_VICTORY_POINTS_' + vPid, vNm);
+        for (const city of cities) {
+            addLoc(vpLocLinesRu, vpLocLinesEn, city.controllerTag + '_VICTORY_POINTS_' + city.provinceId, city.name);
         }
 
-        replaceFolder.file('states_names_l_russian.yml', '\uFEFF' + sLocLinesRu.join('\n') + '\n');
-        replaceFolder.file('states_names_l_english.yml', '\uFEFF' + sLocLinesEn.join('\n') + '\n');
-        replaceFolder.file('victory_points_l_russian.yml', '\uFEFF' + vpLocLinesRu.join('\n') + '\n');
-        replaceFolder.file('victory_points_l_english.yml', '\uFEFF' + vpLocLinesEn.join('\n') + '\n');
-
-        var onAct = buildOnActions(vStateRules, vCityRules);
-        if (onAct) {
-            modFolder.folder('common/on_actions').file('custom_state_names.txt', onAct + '\n');
+        if (states.length) {
+            replaceFolder.file('states_names_l_russian.yml', formatLocalisation('russian', sLocLinesRu));
+            replaceFolder.file('states_names_l_english.yml', formatLocalisation('english', sLocLinesEn));
         }
+        if (cities.length) {
+            replaceFolder.file('victory_points_l_russian.yml', formatLocalisation('russian', vpLocLinesRu));
+            replaceFolder.file('victory_points_l_english.yml', formatLocalisation('english', vpLocLinesEn));
+        }
+
+        const renameScripts = ModScript.compileRenames(states, cities, modName);
+        modFolder.file('common/on_actions/' + modName + '_custom_state_names.txt', renameScripts.onActions);
+        modFolder.file('common/scripted_effects/' + modName + '_rename_effects.txt', renameScripts.scriptedEffects);
     }
 
     if (hasNormal) {
         if (locFolder.file(fnRu)) fnRu = 'countries_' + fnRu;
         if (locFolder.file(fnEn)) fnEn = 'countries_' + fnEn;
-        locFolder.file(fnRu, '\uFEFF' + normalLocRu.join('\n') + '\n');
-        locFolder.file(fnEn, '\uFEFF' + normalLocEn.join('\n') + '\n');
+        locFolder.file(fnRu, formatLocalisation('russian', normalLocRu));
+        locFolder.file(fnEn, formatLocalisation('english', normalLocEn));
     }
 
     // Merge cosmetic and formable decision files if generated
@@ -3733,10 +3215,9 @@ async function buildMod(downloadZip) {
         modTags.push('"Decisions"');
         modTags.push('"National Focuses"');
     }
-    var cosmeticProject = hasCosmeticMod ? window.CosmeticCreator.getProjectData() : null;
-    var supportedVersion = cosmeticProject ? cosmeticProject.hoi4version : '1.20.*';
+    var supportedVersion = hasCosmeticMod ? cosmeticProject.hoi4version : '1.20.*';
     var internalDescriptor =
-        'version="' + escapeParadoxText(cosmeticProject ? cosmeticProject.modVersion : '1.0') + '"\n' +
+        'version="' + escapeParadoxText(hasCosmeticMod ? cosmeticProject.modVersion : '1.0') + '"\n' +
         'tags={\n' + modTags.map(function(t) { return '\t' + t; }).join('\n') + '\n}\n' +
         'name="' + descriptorName + '"\n' +
         'supported_version="' + escapeParadoxText(supportedVersion) + '"\n' +
@@ -3763,147 +3244,19 @@ async function buildMod(downloadZip) {
         stateNameRules: stateNameRules,
         cityNameRules: cityNameRules
     };
-    if (window.CosmeticCreator && typeof window.CosmeticCreator.getProjectData === 'function') {
-        projectData.cosmetic = window.CosmeticCreator.getProjectData();
-    }
+    projectData.cosmetic = cosmeticProject;
     var projectJsonStr = JSON.stringify(projectData, null, 2);
     zip.file('project.json', projectJsonStr);
     modFolder.file('project.json', projectJsonStr);
 
-    // Update preview tabs in Section 4 so code displays immediately
-    try {
-        var sumEl = document.getElementById('summary-content');
-        if (sumEl) {
-            var sumHtml = '<div style="padding:14px; line-height:1.6; font-size:12.5px;">';
-            sumHtml += '<div style="font-size:14px; font-weight:700; color:var(--text-main); margin-bottom:10px;">Сводка единого мода: ' + esc(modDisplayName) + '</div>';
-            sumHtml += '<div style="color:var(--text-muted); margin-bottom:6px;">• Название мода (лаунчер): <strong style="color:var(--text-main);">' + esc(modDisplayName) + '</strong></div>';
-            sumHtml += '<div style="color:var(--text-muted); margin-bottom:6px;">• Папка и дескриптор мода: <strong style="color:var(--text-main);">mod/' + modName + ' (' + modName + '.mod)</strong> (HoI4: ' + esc(supportedVersion) + ')</div>';
-            sumHtml += '<div style="color:var(--text-muted); margin-bottom:6px;">• Кастомных стран и флагов (32-bit TGA): <strong style="color:var(--text-main);">' + (countries.length || 0) + ' шт.</strong></div>';
-            sumHtml += '<div style="color:var(--text-muted); margin-bottom:6px;">• Правил марионеток: <strong style="color:var(--text-main);">' + ((puppetRules.length || 0) + (window.puppetBulkTemplates ? window.puppetBulkTemplates.reduce(function(a,b){return a+(b.selectedTags?b.selectedTags.length:0);},0) : 0)) + ' шт.</strong></div>';
-            sumHtml += '<div style="color:var(--text-muted); margin-bottom:6px;">• Переименований регионов и городов: <strong style="color:var(--text-main);">' + (stateNameRules.length || 0) + ' рег., ' + (cityNameRules.length || 0) + ' гор.</strong></div>';
-            if (hasCosmeticMod && cosmeticFiles) {
-                sumHtml += '<div style="color:var(--text-muted); margin-bottom:6px;">• Формируемые нации и решения: <strong style="color:var(--success);">ВКЛЮЧЕНЫ В МОД</strong> (решения, категории, косметический тег)</div>';
-            } else {
-                sumHtml += '<div style="color:var(--text-muted); margin-bottom:6px;">• Формируемые решения: <em>не заполнялись (создан мод на страны и марионетки)</em></div>';
-            }
-            if (downloadZip !== false) {
-                sumHtml += '<div style="margin-top:14px; padding:10px 14px; background:rgba(34,197,94,0.1); border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); font-weight:600;">Архив мода: ' + esc(downloadName) + '.zip</div>';
-            } else {
-                sumHtml += '<div style="margin-top:14px; padding:10px 14px; background:rgba(34,197,94,0.1); border:1px solid var(--success); border-radius:var(--radius-sm); color:var(--success); font-weight:600;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:-2px; margin-right:6px"><polyline points="20 6 9 17 4 12"></polyline></svg>Файлы мода успешно сгенерированы! Проверьте вкладки ниже (decisions/, localisation/, countries/cosmetic.txt, descriptor.mod, Структура архива).</div>';
-                sumHtml += '<div style="margin-top:10px;"><button type="button" class="btn-primary" onclick="generateMod(true)" style="padding:7px 16px; font-size:12.5px; font-weight:700;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>Скачать готовый архив (.zip)</button></div>';
-            }
-            sumHtml += '</div>';
-            sumEl.innerHTML = sumHtml;
-        }
-
-        // Combine all localisation sources into full preview
-        var previewLocRu = ['l_russian:'];
-        var previewLocEn = ['l_english:'];
-
-        if (normalLocRu && normalLocRu.length > 1) {
-            for (var i = 1; i < normalLocRu.length; i++) {
-                previewLocRu.push(normalLocRu[i]);
-                previewLocEn.push(normalLocEn[i]);
-            }
-        }
-        if (cosmeticLocRu && cosmeticLocRu.length > 1) {
-            for (var i = 1; i < cosmeticLocRu.length; i++) {
-                previewLocRu.push(cosmeticLocRu[i]);
-                previewLocEn.push(cosmeticLocEn[i]);
-            }
-        }
-        if (typeof sLocLinesRu !== 'undefined' && sLocLinesRu.length > 1) {
-            for (var i = 1; i < sLocLinesRu.length; i++) {
-                previewLocRu.push(sLocLinesRu[i]);
-                previewLocEn.push(sLocLinesEn[i]);
-            }
-        }
-        if (typeof vpLocLinesRu !== 'undefined' && vpLocLinesRu.length > 1) {
-            for (var i = 1; i < vpLocLinesRu.length; i++) {
-                previewLocRu.push(vpLocLinesRu[i]);
-                previewLocEn.push(vpLocLinesEn[i]);
-            }
-        }
-        if (cosmeticFiles && cosmeticFiles.text) {
-            for (var fpLoc in cosmeticFiles.text) {
-                if (fpLoc.includes('_l_russian.yml')) {
-                    var lnsRu = cosmeticFiles.text[fpLoc].split('\n');
-                    for (var li = 0; li < lnsRu.length; li++) {
-                        if (lnsRu[li].trim() && !lnsRu[li].startsWith('l_russian:')) previewLocRu.push(lnsRu[li]);
-                    }
-                }
-                if (fpLoc.includes('_l_english.yml')) {
-                    var lnsEn = cosmeticFiles.text[fpLoc].split('\n');
-                    for (var li2 = 0; li2 < lnsEn.length; li2++) {
-                        if (lnsEn[li2].trim() && !lnsEn[li2].startsWith('l_english:')) previewLocEn.push(lnsEn[li2]);
-                    }
-                }
-            }
-        }
-
-        var locRuDisplay = document.getElementById('code-loc-ru');
-        if (locRuDisplay) locRuDisplay.textContent = previewLocRu.join('\n');
-
-        var locEnDisplay = document.getElementById('code-loc-en');
-        if (locEnDisplay) locEnDisplay.textContent = previewLocEn.join('\n');
-
-        var descDisplay = document.getElementById('code-descriptor');
-        if (descDisplay) descDisplay.textContent = rootDescriptor;
-
-        var foundCosmeticTxt = false;
-        if (cosmeticFiles && cosmeticFiles.text) {
-            for (var fp in cosmeticFiles.text) {
-                if (fp.includes('decisions.txt')) {
-                    var decEl = document.getElementById('code-decisions');
-                    if (decEl) decEl.textContent = cosmeticFiles.text[fp];
-                }
-                if (fp.includes('categories.txt')) {
-                    var catEl = document.getElementById('code-categories');
-                    if (catEl) catEl.textContent = cosmeticFiles.text[fp];
-                }
-                if (fp.includes('cosmetic.txt')) {
-                    var cosmEl = document.getElementById('code-cosmetic');
-                    if (cosmEl) cosmEl.textContent = cosmeticFiles.text[fp];
-                    foundCosmeticTxt = true;
-                }
-            }
-        }
-
-        if (!hasCosmeticMod) {
-            var decEl = document.getElementById('code-decisions');
-            if (decEl) decEl.textContent = '# Решения не создавались (в шапке перейдите в режим "Формируемые нации и решения")';
-            var catEl = document.getElementById('code-categories');
-            if (catEl) catEl.textContent = '# Категории решений не создавались';
-        }
-
-        if (!foundCosmeticTxt) {
-            var cosmEl = document.getElementById('code-cosmetic');
-            if (cosmEl) cosmEl.textContent = currentLang === 'english'
-                ? '# Choose a colour in Formable Nations and Decisions to include cosmetic.txt.'
-                : '# Цвет тега для cosmetic.txt задаётся в разделе «Формируемые нации и решения».';
-        }
-
-        var treeEl = document.getElementById('tree-content');
-        if (treeEl && zip && zip.files) {
-            var fileList = Object.keys(zip.files).sort();
-            var treeHtml = '<div class="file-tree-view" style="font-family:var(--font-mono); font-size:12px; line-height:1.7; padding:12px;">';
-            treeHtml += '<div style="color:var(--text-main); font-weight:700; margin-bottom:6px;">' + esc(downloadName) + '.zip/</div>';
-            for (var fi = 0; fi < fileList.length; fi++) {
-                var fpath = fileList[fi];
-                if (zip.files[fpath].dir) continue;
-                treeHtml += '<div style="color:var(--text-muted); padding-left:16px;">├── ' + esc(fpath) + '</div>';
-            }
-            treeHtml += '</div>';
-            treeEl.innerHTML = treeHtml;
-        }
-    } catch(e) { console.error('Error updating preview tabs:', e); }
+    await showModPreview(zip);
 
     if (downloadZip !== false) {
         var blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
         saveAs(blob, downloadName + '.zip');
         showToast(i18n[currentLang] ? (i18n[currentLang].modGeneratedToast || 'Мод успешно сгенерирован!') : 'Мод успешно сгенерирован!');
     } else {
-        showToast(currentLang === 'english' ? 'Mod files generated! Check tabs below.' : 'Файлы мода сгенерированы! Проверьте вкладки ниже.');
+        showToast(currentLang === 'english' ? 'Mod preview is ready.' : 'Предпросмотр готов.');
     }
 }
 
@@ -3911,13 +3264,19 @@ var modBuildInProgress = false;
 async function generateMod(downloadZip) {
     if (modBuildInProgress) return;
     modBuildInProgress = true;
+    const validationMessage = document.getElementById('studio-build-error');
+    validationMessage.hidden = true;
+    document.getElementById('studio-preview').hidden = true;
+    document.getElementById('studio-preview-empty').hidden = false;
     var buttons = document.querySelectorAll('#generateBtn, #btnGenFilesOnly');
     buttons.forEach(function(button) { button.disabled = true; });
     try {
         await buildMod(downloadZip);
     } catch (error) {
         console.error('Mod export failed:', error);
-        showToast(currentLang === 'english' ? 'Could not build the mod archive.' : 'Не удалось собрать архив мода.');
+        validationMessage.textContent = currentLang === 'english' ? 'Could not build the mod archive.' : 'Не удалось собрать архив мода.';
+        validationMessage.hidden = false;
+        validationMessage.focus();
     } finally {
         modBuildInProgress = false;
         buttons.forEach(function(button) { button.disabled = false; });
@@ -3933,12 +3292,18 @@ function updateUnifiedSummaryText() {
     var el = document.getElementById('launchSummaryText');
     if (!el) return;
     var cCount = countries.filter(function(country) { return String(country.tag || '').trim(); }).length;
-    var pCount = puppetRules.filter(function(rule) { return rule.tag && rule.overlord; }).length;
+    var puppetPairs = new Set(puppetRules.filter(rule => rule.tag && rule.overlord)
+        .map(rule => String(rule.tag).toUpperCase().trim() + ':' + String(rule.overlord).toUpperCase().trim()));
     if (window.puppetBulkTemplates && Array.isArray(window.puppetBulkTemplates)) {
-        pCount += window.puppetBulkTemplates.reduce(function(acc, t) {
-            return acc + (t.selectedTags ? t.selectedTags.length : 0);
-        }, 0);
+        for (const template of window.puppetBulkTemplates) {
+            const overlord = String(template.overlord || '').toUpperCase().trim();
+            if (!overlord) continue;
+            for (const tag of window.getEffectiveTags(template)) {
+                puppetPairs.add(tag + ':' + overlord);
+            }
+        }
     }
+    var pCount = puppetPairs.size;
     var sCount = stateNameRules.filter(function(rule) { return rule.stateId && rule.controllerTag && rule.name; }).length;
     var cityCount = cityNameRules.filter(function(rule) { return rule.stateId && rule.provinceId && rule.controllerTag && rule.name; }).length;
     var hasCosm = (window.CosmeticCreator && typeof window.CosmeticCreator.hasCosmeticData === 'function' && window.CosmeticCreator.hasCosmeticData());
@@ -3947,7 +3312,6 @@ function updateUnifiedSummaryText() {
     document.getElementById('statCountStates').textContent = sCount;
     document.getElementById('statCountCities').textContent = cityCount;
     document.getElementById('treeModDirName').textContent = toLatinModSlug(document.getElementById('modName').value);
-    document.getElementById('treeDecisionsRow').style.display = hasCosm ? 'block' : 'none';
 
     var parts = [];
     if (currentLang === 'english') {
