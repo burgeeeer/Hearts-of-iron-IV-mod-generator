@@ -144,7 +144,7 @@
         gtag('js', new Date());
         gtag('config', 'G-524MZCD3RY');
     </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="assets/jszip.min.js"></script>
     <script src="vanilla_cosmetic_data.js"></script>
     <script src="hoi4_countries_data.js"></script>
     <script src="hoi4_states_data.js"></script>
@@ -161,13 +161,12 @@
     <header class="app-header">
         <div class="header-container">
             <div class="header-left">
-                <a href="/" class="brand-link" aria-label="HOI4 Mod Generator">
+                <a href="./" class="brand-link" aria-label="HOI4 Mod Generator">
                     <span class="brand-logo-icon">
                         <img src="favicon.svg" alt="HOI4" width="22" height="22" class="brand-badge-img">
                     </span>
                     <div class="brand-titles">
                         <span class="brand-name">HOI4 Mod Studio</span>
-                        <span class="brand-sub">Clausewitz v1.19.*</span>
                     </div>
                 </a>
                 <button type="button" class="mobile-project-toggle" id="mobileProjectToggle" aria-controls="projectToolbar" aria-expanded="false" title="Действия с проектом">
@@ -177,11 +176,11 @@
                         </div>
 
             <nav class="header-mode-nav" aria-label="Режим работы студии">
-                <button type="button" class="mode-tab-btn active" id="btnModeGeneral" onclick="switchStudioMode('general')">
+                <button type="button" class="mode-tab-btn active" id="btnModeGeneral" aria-controls="view-general-mod" aria-pressed="true" onclick="switchStudioMode('general')">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
                     <span id="labelModeGeneral">Страны и марионетки</span>
                 </button>
-                <button type="button" class="mode-tab-btn" id="btnModeCosmetic" onclick="switchStudioMode('cosmetic')">
+                <button type="button" class="mode-tab-btn" id="btnModeCosmetic" aria-controls="view-cosmetic-mod" aria-pressed="false" onclick="switchStudioMode('cosmetic')">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m4.93 4.93 4.24 4.24"></path><path d="m14.83 9.17 4.24-4.24"></path><path d="m14.83 14.83 4.24 4.24"></path><path d="m9.17 14.83-4.24 4.24"></path></svg>
                     <span id="labelModeCosmetic">Формируемые нации и решения</span>
                 </button>
@@ -275,7 +274,7 @@
                 <div class="mod-details-grid">
                     <div class="mod-detail-box">
                         <span class="detail-label" id="metaEngineLabel">Движок / Версия</span>
-                        <span class="detail-value">Clausewitz 1.14.* — 1.19.*</span>
+                        <span class="detail-value">Hearts of Iron IV 1.20.*</span>
                     </div>
                     <div class="mod-detail-box">
                         <span class="detail-label" id="metaEncodingLabel">Кодировка локализации</span>
@@ -331,19 +330,19 @@
 
                 <div class="metrics-row">
                     <div class="metric-item">
-                        <span class="metric-val" id="statCountCountries">1</span>
+                        <span class="metric-val" id="statCountCountries">0</span>
                         <span class="metric-label" id="metaCountriesLabel">Стран</span>
                     </div>
                     <div class="metric-item">
-                        <span class="metric-val" id="statCountPuppets">1</span>
+                        <span class="metric-val" id="statCountPuppets">0</span>
                         <span class="metric-label" id="metaPuppetsLabel">Марионеток</span>
                     </div>
                     <div class="metric-item">
-                        <span class="metric-val" id="statCountStates">1</span>
+                        <span class="metric-val" id="statCountStates">0</span>
                         <span class="metric-label" id="metaStatesLabel">Регионов</span>
                     </div>
                     <div class="metric-item">
-                        <span class="metric-val" id="statCountCities">1</span>
+                        <span class="metric-val" id="statCountCities">0</span>
                         <span class="metric-label" id="metaCitiesLabel">Городов</span>
                     </div>
                 </div>
@@ -516,8 +515,8 @@
           </div>
           <div class="field">
             <label data-t="f_hoi4ver">Версия HoI4 <span class="req">*</span></label>
-            <input type="text" id="hoi4-version" class="inp" value="1.19.*" maxlength="20" oninput="cosm_onFieldChange()" />
-            <div class="hint" data-t="f_hoi4ver_h">Актуальная поддерживаемая версия: 1.19.*</div>
+            <input type="text" id="hoi4-version" class="inp" value="1.20.*" maxlength="20" oninput="cosm_onFieldChange()" />
+            <div class="hint" data-t="f_hoi4ver_h">Версия игры для дескриптора мода. По умолчанию 1.20.*.</div>
           </div>
         </div>
         <div class="field" style="margin-top:14px">
@@ -692,7 +691,7 @@
             <input type="number" id="decision-days" class="inp" value="0" min="0" max="3650" oninput="cosm_onFieldChange()" />
           </div>
           <div class="field">
-            <label data-t="f_removedays">Отменяется через (дней, 0 = нет)</label>
+            <label data-t="f_removedays">Дней активно после мгновенного выполнения (0 = нет)</label>
             <input type="number" id="decision-remove-days" class="inp" value="0" min="0" max="3650" oninput="cosm_onFieldChange()" />
           </div>
         </div>
@@ -1353,47 +1352,6 @@
     <!-- Real-time Metrics & Drag-and-Drop Enhancements -->
     <script>
         (function() {
-            function updateSummary() {
-                var modName = (document.getElementById('modName') || {}).value || 'MyAwesomeMod';
-                var dirEl = document.getElementById('treeModDirName');
-                if (dirEl) dirEl.textContent = modName.trim() || 'MyAwesomeMod';
-
-                var cCount = (window.countries && window.countries.length) || 0;
-                var pCount = (window.puppetRules && window.puppetRules.length) || 0;
-                var bulkCount = (window.puppetBulkTemplates ? window.puppetBulkTemplates.reduce(function(acc, t) { return acc + (t.selectedTags ? t.selectedTags.length : 0); }, 0) : 0);
-                var totalPCount = pCount + bulkCount;
-                var sCount = (window.stateNameRules && window.stateNameRules.length) || 0;
-                var vCount = (window.cityNameRules && window.cityNameRules.length) || 0;
-
-                var elC = document.getElementById('statCountCountries');
-                var elP = document.getElementById('statCountPuppets');
-                var elS = document.getElementById('statCountStates');
-                var elV = document.getElementById('statCountCities');
-                if (elC) elC.textContent = cCount;
-                if (elP) elP.textContent = totalPCount;
-                if (elS) elS.textContent = sCount;
-                if (elV) elV.textContent = vCount;
-
-                var hasCosm = Boolean(window.CosmeticCreator && typeof window.CosmeticCreator.hasCosmeticData === 'function' && window.CosmeticCreator.hasCosmeticData());
-                var summaryText = document.getElementById('launchSummaryText');
-                if (summaryText) {
-                    var parts = [cCount + ' стран(ы)', totalPCount + ' правил марионеток', sCount + ' регионов', vCount + ' городов'];
-                    if (hasCosm) parts.push('формируемые нации и решения');
-                    summaryText.textContent = parts.join(' • ');
-                }
-                var decRow = document.getElementById('treeDecisionsRow');
-                if (decRow) decRow.style.display = hasCosm ? 'block' : 'none';
-            }
-
-            document.addEventListener('input', function() {
-                setTimeout(updateSummary, 80);
-            });
-
-            window.addEventListener('load', function() {
-                setTimeout(updateSummary, 350);
-                setInterval(updateSummary, 2000);
-            });
-
             // Drag and drop for flags
             document.addEventListener('dragover', function(e) {
                 var box = e.target.closest('.flag-preview-container');
@@ -1492,8 +1450,10 @@
                     if (navGen) navGen.style.display = isGeneral ? 'block' : 'none';
                     if (navCosm) navCosm.style.display = isGeneral ? 'none' : 'block';
 
-                    if (btnGen) btnGen.classList.toggle('active', isGeneral);
-                    if (btnCosm) btnCosm.classList.toggle('active', !isGeneral);
+                    btnGen.classList.toggle('active', isGeneral);
+                    btnCosm.classList.toggle('active', !isGeneral);
+                    btnGen.setAttribute('aria-pressed', String(isGeneral));
+                    btnCosm.setAttribute('aria-pressed', String(!isGeneral));
 
                     try {
                         localStorage.setItem('hoi4_studio_mode', mode);

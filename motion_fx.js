@@ -11,7 +11,7 @@
   const MotionFX = {
     // Check if anime is available
     hasAnime: function() {
-      return typeof window.anime === 'function';
+      return typeof window.anime === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     },
 
     // 1. Initial Page Entrance Stagger

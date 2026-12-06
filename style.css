@@ -38,16 +38,16 @@ html[data-theme="light"] {
   --c-acc-5: #EDBC99;
 
   /* Surfaces & Structural Geometry — Muted, Eye-Comfortable Tactical Map Parchment */
-  --bg-body: #D3E0DD;            /* Мягкий неслепящий тон карты */
+  --bg-body: #eef2ed;
   --bg-grid-dot: rgba(16, 89, 81, 0.18);
-  --bg-card: #E3EEEA;            /* Матовая плашка без резкого белого */
-  --bg-card-elevated: #EBF4F1;   /* Приподнятые элементы */
-  --bg-subtle: #C4D9D3;          /* Подложки списков и табов */
-  --bg-input: #EFF6F4;           /* Поля ввода */
+  --bg-card: #f8faf7;
+  --bg-card-elevated: #fff;
+  --bg-subtle: #e4ebe2;
+  --bg-input: #fff;
   --bg-hover: #B8D1CA;
 
   /* Tactical Borders */
-  --border-color: #98BCB5;       /* Чёткий контрастный контур */
+  --border-color: #c6d2c4;
   --border-subtle: #B1CCC7;
   --border-hover: #32887F;
   --border-focus: #105951;
@@ -59,8 +59,8 @@ html[data-theme="light"] {
   --text-white: #FFFFFF;
 
   /* Primary Interactive Brand Elements */
-  --primary: #105951;
-  --primary-hover: #32887F;
+  --primary: #285938;
+  --primary-hover: #347347;
   --primary-light: rgba(50, 136, 127, 0.18);
   --primary-text: #FFFFFF;
 
@@ -135,28 +135,28 @@ html[data-theme="dark"] {
   --c-acc-5: #CD9D7A;
 
   /* Surfaces & Structural Geometry */
-  --bg-body: #070F0E;
+  --bg-body: #101311;
   --bg-grid-dot: rgba(80, 175, 165, 0.08);
-  --bg-card: #0E1B19;
-  --bg-card-elevated: #132421;
-  --bg-subtle: #162B28;
-  --bg-input: #081312;
+  --bg-card: #1c241e;
+  --bg-card-elevated: #232e25;
+  --bg-subtle: #253228;
+  --bg-input: #161d17;
   --bg-hover: #1A3430;
 
   /* Tactical Borders */
-  --border-color: #214945;
+  --border-color: #3c4b3f;
   --border-subtle: #14302C;
   --border-hover: #50AFA5;
   --border-focus: #69AFA7;
 
   /* Typography */
-  --text-main: #E5F3F1;
-  --text-muted: #8AAEA9;
-  --text-dim: #4E736E;
+  --text-main: #edf2ed;
+  --text-muted: #adbeaf;
+  --text-dim: #93a695;
   --text-white: #FFFFFF;
 
   /* Primary Interactive Brand Elements */
-  --primary: #50AFA5;
+  --primary: #a8e6a1;
   --primary-hover: #69AFA7;
   --primary-light: rgba(80, 175, 165, 0.16);
   --primary-text: #051A18;
@@ -239,11 +239,6 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-image: 
-    radial-gradient(var(--bg-grid-dot) 1.2px, transparent 1.2px),
-    radial-gradient(ellipse at 50% -10%, rgba(50, 136, 127, 0.12), transparent 70%);
-  background-size: 24px 24px, 100% 100%;
-  background-attachment: fixed;
   transition: background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
   overflow-x: hidden;
 }
@@ -601,6 +596,7 @@ main.container {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 20px;
+  align-items: start;
   margin-bottom: 28px;
 }
 
@@ -836,7 +832,6 @@ select:focus {
 .summary-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 16px;
 }
 
@@ -4400,6 +4395,8 @@ html { scroll-padding-top: 128px; }
 
 .header-mode-nav { box-shadow: none; }
 
+.overview-grid > .card { box-shadow: none; }
+
 .mode-tab-btn {
   min-height: 34px;
   transition: background-color .16s ease, color .16s ease, border-color .16s ease;
@@ -4460,4 +4457,9 @@ textarea:focus-visible,
   .project-toolbar-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .project-toolbar-actions .btn-danger { grid-column: 1 / -1; }
   .header-right { gap: 6px; }
+  .header-mode-nav { border-radius: var(--radius-sm); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
