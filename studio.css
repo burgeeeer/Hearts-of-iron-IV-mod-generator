@@ -165,6 +165,14 @@ html[data-theme="dark"] {
 .studio-build-error { margin: 0 0 16px; padding: 10px 12px; border-inline-start: 3px solid var(--danger); background: var(--danger-light); white-space: pre-line; }
 .studio-build-actions button:disabled { opacity: .55; cursor: progress; }
 
+.studio-artwork-preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: var(--bg-input);
+  outline: 1px solid var(--border-color);
+}
+
 .studio-preview-empty { padding: 20px; background: var(--bg-body); color: var(--text-muted); }
 .studio-preview-toolbar {
   display: grid;
