@@ -33,7 +33,7 @@ jobs:
         echo "All JavaScript files compiled with zero syntax errors."
 
     - name: Test mod script generation
-      run: node --test tests/mod-script.test.cjs
+      run: node --test tests/*.test.cjs
 
     - name: Check for Clean Emojis Policy
       run: |

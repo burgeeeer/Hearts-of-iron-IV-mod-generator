@@ -481,11 +481,14 @@ function renderPuppetBulkSection() {
             var btnModeAll = document.createElement('button');
             btnModeAll.type = 'button';
             btnModeAll.className = 'puppet-mode-btn' + (tmpl.mode === 'all' ? ' active' : '');
+            btnModeAll.setAttribute('aria-pressed', String(tmpl.mode === 'all'));
             btnModeAll.textContent = isRu ? 'Все страны из игры (' + db.length + ' стран)' : 'All Game Countries (' + db.length + ')';
             btnModeAll.onclick = function() {
                 tmpl.mode = 'all';
                 btnModeAll.className = 'puppet-mode-btn active';
                 btnModeCustom.className = 'puppet-mode-btn';
+                btnModeAll.setAttribute('aria-pressed', 'true');
+                btnModeCustom.setAttribute('aria-pressed', 'false');
                 customTagsBlock.style.display = 'none';
                 updateAll();
                 if (typeof window.saveData === 'function') window.saveData();
@@ -495,11 +498,14 @@ function renderPuppetBulkSection() {
             var btnModeCustom = document.createElement('button');
             btnModeCustom.type = 'button';
             btnModeCustom.className = 'puppet-mode-btn' + (tmpl.mode === 'custom' ? ' active' : '');
+            btnModeCustom.setAttribute('aria-pressed', String(tmpl.mode === 'custom'));
             btnModeCustom.textContent = isRu ? 'Выбранные страны / свой список тегов' : 'Specific Tags / Selection';
             btnModeCustom.onclick = function() {
                 tmpl.mode = 'custom';
                 btnModeCustom.className = 'puppet-mode-btn active';
                 btnModeAll.className = 'puppet-mode-btn';
+                btnModeCustom.setAttribute('aria-pressed', 'true');
+                btnModeAll.setAttribute('aria-pressed', 'false');
                 customTagsBlock.style.display = 'block';
                 updateAll();
                 if (typeof window.saveData === 'function') window.saveData();

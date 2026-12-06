@@ -706,6 +706,10 @@
           <label data-t="f_decdesc">Описание решения</label>
           <textarea id="decision-desc" class="inp" rows="2" data-t-ph="f_decdesc_ph" oninput="cosm_onFieldChange()"></textarea>
         </div>
+        <label class="check-label">
+          <input type="checkbox" id="decision-allow-ai" onchange="cosm_onFieldChange()" />
+          <span data-t="f_dec_allow_ai">Разрешить ИИ принимать решение</span>
+        </label>
 
         <div style="margin-top:18px">
           <div class="triggers-header-bar">
@@ -733,6 +737,7 @@
           </div>
 
           <div id="triggers-list" class="triggers-list"></div>
+          <p class="hint" data-t="f_required_control_hint">Решение станет доступно после захвата всех регионов, выбранных здесь. В игре нажмите на само решение.</p>
           <div class="triggers-actions">
             <button type="button" class="secondary-btn" onclick="cosm_addTrigger()" data-t="btn_add_trigger">
               + Добавить условие вручную
