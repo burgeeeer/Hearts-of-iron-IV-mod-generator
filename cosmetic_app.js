@@ -31,7 +31,7 @@ const I18N = {
     f_ver: 'Версия мода',
     f_author: 'Автор',
     f_hoi4ver: 'Версия HoI4',
-    f_hoi4ver_h: 'Актуальная поддерживаемая версия: 1.19.*',
+    f_hoi4ver_h: 'Версия игры для дескриптора мода. По умолчанию 1.20.*.',
     f_moddesc: 'Описание мода',
     f_moddesc_ph: 'Краткое описание мода для лаунчера...',
     map_vector_title: 'Интерактивная карта Hearts of Iron IV',
@@ -97,7 +97,7 @@ const I18N = {
     s2_dec_desc: 'Название, описание, затраты политической силы и условия',
     f_cost: 'Стоимость (PP)',
     f_days: 'Дней на выполнение (0 = мгновенно)',
-    f_removedays: 'Отменяется через (дней, 0 = нет)',
+    f_removedays: 'Дней активно после мгновенного выполнения (0 = нет)',
     f_decname: 'Название решения',
     f_decname_ph: 'Например: Восстановить Речь Посполитую',
     f_decdesc: 'Описание решения',
@@ -154,7 +154,7 @@ const I18N = {
     tab_struct: 'Структура архива',
     btn_copy: 'Копировать',
     sum_empty: '← Нажмите «Сгенерировать файлы мода», чтобы выполнить сборку и просмотреть код',
-    footer_text: 'Hearts of Iron IV Mod Generator · Cosmetic Tag Creator · Version 1.19.*',
+    footer_text: 'Hearts of Iron IV Mod Generator',
     cheat_modal_title: 'Доступные требования (Триггеры HoI4)',
     lib_modal_title: 'Мои сохранённые проекты',
     lib_modal_desc: 'Локальная библиотека проектов в вашем браузере',
@@ -189,7 +189,7 @@ const I18N = {
     f_ver: 'Mod Version',
     f_author: 'Author',
     f_hoi4ver: 'HoI4 Version',
-    f_hoi4ver_h: 'Current supported game version: 1.19.*',
+    f_hoi4ver_h: 'Game version for the mod descriptor. Defaults to 1.20.*.',
     f_moddesc: 'Mod Description',
     f_moddesc_ph: 'Short description for the launcher...',
     f_cosm_loc_filename: 'Decisions & Cosmetic Localisation File',
@@ -255,7 +255,7 @@ const I18N = {
     s2_dec_desc: 'Title, description, political power cost and conditions',
     f_cost: 'Cost (PP)',
     f_days: 'Days to Complete (0 = instant)',
-    f_removedays: 'Cancels After (days, 0 = never)',
+    f_removedays: 'Days active after instant completion (0 = none)',
     f_decname: 'Decision Name',
     f_decname_ph: 'e.g. Restore the Polish-Lithuanian Commonwealth',
     f_decdesc: 'Decision Description',
@@ -312,7 +312,7 @@ const I18N = {
     tab_struct: 'Archive Structure',
     btn_copy: 'Copy',
     sum_empty: '← Click "Generate Mod Files" to assemble the mod and inspect code',
-    footer_text: 'Hearts of Iron IV Mod Generator · Cosmetic Tag Creator · Version 1.19.*',
+    footer_text: 'Hearts of Iron IV Mod Generator',
     cheat_modal_title: 'Available Requirements (HoI4 Triggers Cheat-Sheet)',
     lib_modal_title: 'Saved Projects Library',
     lib_modal_desc: 'Local browser storage for your projects',
@@ -2309,7 +2309,7 @@ function canvasToTGA(canvas) {
   dv.setUint16(12, w, true);
   dv.setUint16(14, h, true);
   dv.setUint8(16, 32); // 32 bits per pixel (BGRA)
-  dv.setUint8(17, 0);  // Bottom-up orientation
+  dv.setUint8(17, 8);  // Bottom-up with 8 alpha bits
 
   let off = 18;
   for (let y = h - 1; y >= 0; y--) {
@@ -2638,7 +2638,7 @@ function slugify(str) {
 }
 
 function escapePds(str) {
-  return (str || '').replace(/"/g, '\\"');
+  return window.escapeParadoxText(str);
 }
 
 // ─── COLLECT STATE OBJECT ─────────────────────
@@ -2653,7 +2653,7 @@ function collectProjectData() {
     modName: modName,
     modVersion: val('mod-version') || '1.0.0',
     author: val('mod-author'),
-    hoi4version: val('hoi4-version') || '1.19.*',
+    hoi4version: val('hoi4-version') || '1.20.*',
     modDescription: val('mod-description'),
     customLocFileName: val('cosm-loc-filename'),
 
@@ -2680,7 +2680,7 @@ function collectProjectData() {
     categoryImagePreviewUrl: categoryImagePreviewUrl,
     categoryDesc: val('category-desc'),
 
-    cost: parseInt(val('decision-cost'), 10) || 50,
+    cost: parseInt(val('decision-cost') || '50', 10),
     days: parseInt(val('decision-days'), 10) || 0,
     removeDays: parseInt(val('decision-remove-days'), 10) || 0,
     decisionName: val('decision-name'),
@@ -2742,7 +2742,7 @@ function populateFormFromData(d) {
   setVal('mod-name', d.modName);
   setVal('mod-version', d.modVersion || '1.0.0');
   setVal('mod-author', d.author);
-  setVal('hoi4-version', d.hoi4version || '1.19.*');
+  setVal('hoi4-version', d.hoi4version || '1.20.*');
   setVal('mod-description', d.modDescription);
   setVal('cosm-loc-filename', d.customLocFileName);
 
@@ -3141,16 +3141,15 @@ function showTab(name) {
 // ─── VALIDATION ───────────────────────────────
 function validate() {
   const errs = [];
-  if (!val('mod-name')) errs.push(t('val_modname'));
   if (currentScope === 'specific') {
     const parsedTags = parseOwnerTags(val('owner-tag'));
     if (parsedTags.length === 0) {
       errs.push(t('val_owner'));
     }
   }
-  if (!val('cosmetic-tag')) errs.push(t('val_cosmetic'));
+  if (!/^[a-z0-9_]+$/i.test(val('cosmetic-tag'))) errs.push(t('val_cosmetic'));
   if (!val('decision-name')) errs.push(t('val_decname'));
-  if (currentCategoryMode === 'custom' && !val('custom-cat-id')) {
+  if (currentCategoryMode === 'custom' && !/^[a-z0-9_]+$/i.test(val('custom-cat-id'))) {
     errs.push(t('val_custom_cat'));
   }
 
@@ -3300,23 +3299,24 @@ function generateMod(customModSlug, skipAlert = false) {
     : null;
 
   // 5. Decision File (common/decisions/)
-  const costLine = data.cost > 0 ? `\n\t\tcost = ${data.cost}` : '';
-  const daysLine = data.days > 0 ? `\n\t\tdays_mission_timeout = ${data.days}` : '';
-  const removeLine = data.removeDays > 0 ? `\n\t\tdays_remove = ${data.removeDays}` : '';
+  const costLine = `\n\t\tcost = ${data.cost}`;
+  const activeDays = data.days || data.removeDays;
+  const daysLine = activeDays > 0 ? `\n\t\tdays_remove = ${activeDays}` : '';
+  const completionEffect = data.days > 0 ? 'remove_effect' : 'complete_effect';
 
   // Separate state control/ownership triggers from other conditions
-  const stateTriggerIds = [];
+  const stateChecks = new Set();
+  const stateTriggerIds = new Set();
   const otherTriggers = [];
   if (Array.isArray(data.triggers) && data.triggers.length > 0) {
     data.triggers.forEach(tr => {
       const sanitized = sanitizeTrigger(tr);
       if (!sanitized) return;
-      const m = sanitized.match(/^(?:controls_state|owns_state)\s*=\s*(\d+)/i);
+      const m = sanitized.match(/^(controls_state|owns_state)\s*=\s*(\d+)(?:\s*#.*)?$/i);
       if (m) {
-        const sid = parseInt(m[1], 10);
-        if (!isNaN(sid) && stateTriggerIds.indexOf(sid) === -1) {
-          stateTriggerIds.push(sid);
-        }
+        const sid = Number(m[2]);
+        stateTriggerIds.add(sid);
+        stateChecks.add(`${m[1].toLowerCase()} = ${sid}`);
       } else {
         otherTriggers.push(sanitized);
       }
@@ -3325,8 +3325,8 @@ function generateMod(customModSlug, skipAlert = false) {
 
   // Highlight uncontrolled target states on the map (Blinks on hover in HoI4 UI)
   let highlightStatesBlock = '';
-  if (stateTriggerIds.length > 0) {
-    const stateTargets = stateTriggerIds.map(id => `\t\t\t\tstate = ${id}`).join('\n');
+  if (stateTriggerIds.size > 0) {
+    const stateTargets = Array.from(stateTriggerIds, id => `\t\t\t\tstate = ${id}`).join('\n');
     highlightStatesBlock = `\n\t\thighlight_states = {
 \t\t\thighlight_states_trigger = {
 \t\t\t\tOR = {
@@ -3339,22 +3339,22 @@ ${stateTargets}
   }
 
   // Assemble availableBlock: wrap in custom_trigger_tooltip if compact mode enabled
-  const isCompactStates = (data.compactStatesTooltip !== false) && (stateTriggerIds.length >= 4);
+  const isCompactStates = (data.compactStatesTooltip !== false) && (stateTriggerIds.size >= 4);
   let availableLines = [`\t\tis_subject = no`];
   otherTriggers.forEach(ot => {
     availableLines.push(`\t\t${ot}`);
   });
 
-  if (stateTriggerIds.length > 0) {
+  if (stateChecks.size > 0) {
     if (isCompactStates) {
-      const stateChecks = stateTriggerIds.map(id => `\t\t\tcontrols_state = ${id}`).join('\n');
+      const compactChecks = Array.from(stateChecks, check => `\t\t\t${check}`).join('\n');
       availableLines.push(`\t\tcustom_trigger_tooltip = {
 \t\t\ttooltip = ${decId}_required_states_tt
-${stateChecks}
+${compactChecks}
 \t\t}`);
     } else {
-      stateTriggerIds.forEach(id => {
-        availableLines.push(`\t\tcontrols_state = ${id}`);
+      stateChecks.forEach(check => {
+        availableLines.push(`\t\t${check}`);
       });
     }
   }
@@ -3373,7 +3373,7 @@ ${stateChecks}
 
   // Cores: Combine explicit coreStates with autoCoreAllTriggers
   let coreStates = parseStateIds(data.coreStates);
-  if (data.autoCoreAllTriggers && stateTriggerIds.length > 0) {
+  if (data.autoCoreAllTriggers) {
     stateTriggerIds.forEach(sid => {
       if (coreStates.indexOf(sid) === -1) {
         coreStates.push(sid);
@@ -3419,7 +3419,7 @@ ${stateChecks}
 
   const decContent = `${categoryId} = {
 \t${decId} = {
-\t\ticon = ${decisionIcon}${costLine}${daysLine}${removeLine}
+\t\ticon = ${decisionIcon}${costLine}${daysLine}
 \t\tfire_only_once = yes
 ${highlightStatesBlock}
 \t\tallowed = {
@@ -3434,7 +3434,7 @@ ${decVisibleBlock}
 ${availableBlock}
 \t\t}
 
-\t\tcomplete_effect = {
+\t\t${completionEffect} = {
 ${completeEffectBlock}
 \t\t}
 
@@ -3519,37 +3519,21 @@ ${cosTag}_neutrality = {
   locRuLines.push(` ${decId}: "${escapePds(decTitle)}"`);
   locRuLines.push(` ${decId}_desc: "${escapePds(decDesc)}"`);
   locRuLines.push(` ${decId}_tooltip: "§GСтрана принимает флаг, название и символику §Y${escapePds(baseName)}§!.§!"`);
-  if (stateTriggerIds.length > 0) {
-    locRuLines.push(` ${decId}_required_states_tt: "Контролирует все требуемые регионы (§Y${stateTriggerIds.length} рег.§!). Неподконтрольные подсвечиваются на карте при наведении."`);
+  if (isCompactStates) {
+    locRuLines.push(` ${decId}_required_states_tt: "Выполнены требования по владению и контролю (§Y${stateTriggerIds.size} рег.§!)."`);
   }
 
   locEnLines.push(` ${decId}: "${escapePds(decTitle)}"`);
   locEnLines.push(` ${decId}_desc: "${escapePds(decDesc)}"`);
   locEnLines.push(` ${decId}_tooltip: "§GThe nation adopts the cosmetic tag, flag and name of §Y${escapePds(baseName)}§!.§!"`);
-  if (stateTriggerIds.length > 0) {
-    locEnLines.push(` ${decId}_required_states_tt: "Controls all required territories (§Y${stateTriggerIds.length} states§!). Uncontrolled regions are highlighted on the map."`);
+  if (isCompactStates) {
+    locEnLines.push(` ${decId}_required_states_tt: "Meets the ownership and control requirements (§Y${stateTriggerIds.size} states§!)."`);
   }
 
   const locRuContent = locRuLines.join('\n') + '\n';
   const locEnContent = locEnLines.join('\n') + '\n';
 
   // 8. Descriptors (Internal without path=, External with path=)
-  const commonDependencies = `dependencies={
-\t"Paint_it"
-\t"Colored Puppets"
-\t"Always Color Puppets"
-\t"Country Customizer - Change Name & Flag In-Game"
-\t"The Road to 56"
-\t"Kaiserreich"
-\t"Millennium Dawn: Modern Day Mod"
-\t"awxe's Formable Nations"
-\t"Formable Nations"
-\t"Red Flood"
-\t"Russia Reworked Complete Update"
-\t"Troubles in Robloxia"
-}
-`;
-
   const internalDescContent = `version="${escapePds(data.modVersion)}"
 tags={
 \t"Alternative History"
@@ -3559,7 +3543,7 @@ tags={
 }
 name="${escapePds(data.modName)}"
 supported_version="${escapePds(data.hoi4version)}"
-${commonDependencies}`;
+`;
 
   const externalModContent = `version="${escapePds(data.modVersion)}"
 tags={
@@ -3571,12 +3555,11 @@ tags={
 name="${escapePds(data.modName)}"
 supported_version="${escapePds(data.hoi4version)}"
 path="mod/${modFolder}"
-${commonDependencies}`;
+`;
 
   // 9. Store files for ZIP
-  const customLoc = (data.customLocFileName || '').trim();
-  const locRuFile = customLoc ? (customLoc.endsWith('.yml') || customLoc.endsWith('.yaml') ? customLoc : `${customLoc}.yml`) : `${scriptSlug}_l_russian.yml`;
-  const locEnFile = customLoc ? (customLoc.includes('_l_russian') ? customLoc.replace('_l_russian', '_l_english') : `${locRuFile.replace(/\.ya?ml$/, '')}_l_english.yml`) : `${scriptSlug}_l_english.yml`;
+  const locRuFile = window.sanitizeLocFileName(data.customLocFileName, `${scriptSlug}_l_russian.yml`);
+  const locEnFile = window.sanitizeLocFileName(data.customLocFileName, `${scriptSlug}_l_english.yml`);
 
   // Update tabs labels
   const fpLocRuEl = document.getElementById('fp-loc-ru');
@@ -3589,8 +3572,6 @@ ${commonDependencies}`;
       [`${modFolder}/common/decisions/categories/00_${scriptSlug}_categories.txt`]: catContent,
       [`${modFolder}/common/decisions/${scriptSlug}_decisions.txt`]: decContent,
       [`${modFolder}/common/countries/cosmetic.txt`]: cosmeticContent,
-      [`${modFolder}/localisation/${locRuFile}`]: locRuContent,
-      [`${modFolder}/localisation/${locEnFile}`]: locEnContent,
       [`${modFolder}/localisation/russian/${locRuFile}`]: locRuContent,
       [`${modFolder}/localisation/english/${locEnFile}`]: locEnContent,
       [`${modFolder}/descriptor.mod`]: internalDescContent,
@@ -4145,7 +4126,7 @@ function resetToDefaultCosmeticState() {
     modName: '',
     modVersion: '1.0.0',
     author: '',
-    hoi4version: '1.19.*',
+    hoi4version: '1.20.*',
     modDescription: '',
     customLocFileName: '',
     scope: 'specific',
@@ -4155,7 +4136,7 @@ function resetToDefaultCosmeticState() {
     customCatId: '',
     customCatName: '',
     customCatDesc: '',
-    days: 45,
+    days: 0,
     cost: 50,
     fireOnlyOnce: true,
     triggers: [],
