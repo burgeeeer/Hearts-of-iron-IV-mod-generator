@@ -145,10 +145,17 @@ const I18N = {
     flag_upload_hint: 'Автоматически масштабируется и конвертируется в TGA',
     btn_clear_flag: 'Удалить флаг',
     s3_pic_head: 'Иконка решения (Опционально)',
-    s3_pic_desc: 'Иконка в меню решений HoI4 (по умолчанию: generic_form_nation)',
+    s3_pic_desc: 'Маленькая иконка слева от названия решения.',
     f_picname: 'Имя спрайта или иконки',
-    f_picname_h: 'По умолчанию: generic_form_nation. Картинка автоматически масштабируется в 32×32 TGA и регистрируется в .gfx',
-    f_picupload: 'Загрузить картинку иконки (PNG/JPG)',
+    f_picname_h: 'По умолчанию используется иконка формирования страны из HOI4. Своя картинка экспортируется в 33×32 TGA.',
+    f_picupload: 'Загрузить иконку (PNG, JPG, WebP)',
+    f_category_art: 'Иллюстрация категории (114×101 px)',
+    btn_category_art_upload: 'Загрузить изображение',
+    f_category_art_custom: 'Своё изображение',
+    f_category_art_commonwealth: 'Речь Посполитая (из HOI4)',
+    f_category_art_help: 'Картинка рядом с описанием категории в игре. Выбери оригинал из HOI4 или загрузи PNG, JPG или WebP. Своё изображение обрезается по центру в 114×101 без растягивания.',
+    f_category_desc_help: 'Текст отображается рядом с иллюстрацией в меню решений.',
+    f_dec_art_bad_file: 'Не удалось открыть изображение. Выбери PNG, JPG или WebP.',
     btn_clear_dec_img: 'Удалить иконку',
     btn_generate: 'Сгенерировать файлы мода',
     btn_download: 'Скачать ZIP-архив с флагами',
@@ -305,10 +312,17 @@ const I18N = {
     flag_upload_hint: 'Automatically scaled and converted into 32-bit TGA',
     btn_clear_flag: 'Remove Flag',
     s3_pic_head: 'Decision Icon (Optional)',
-    s3_pic_desc: 'Icon shown in the HoI4 decisions tab (default: generic_form_nation)',
+    s3_pic_desc: 'Small icon next to the decision name.',
     f_picname: 'Icon or Sprite Name',
-    f_picname_h: 'Default: generic_form_nation. Uploaded image is automatically resized to 32×32 TGA and registered in .gfx',
-    f_picupload: 'Upload Icon Image (PNG/JPG)',
+    f_picname_h: 'Defaults to the HOI4 formation icon. Uploaded icons are exported as 33×32 TGA.',
+    f_picupload: 'Upload icon (PNG, JPEG, WebP)',
+    f_category_art: 'Category illustration (114×101 px)',
+    btn_category_art_upload: 'Upload image',
+    f_category_art_custom: 'Uploaded image',
+    f_category_art_commonwealth: 'Polish–Lithuanian Commonwealth (HOI4)',
+    f_category_art_help: 'Displays next to the category description. Choose an image from HOI4 or upload a PNG, JPEG or WebP. Uploads are cropped to 114×101 without stretching.',
+    f_category_desc_help: 'This text displays alongside the illustration in the decisions menu.',
+    f_dec_art_bad_file: 'Could not open the image. Choose a PNG, JPEG or WebP.',
     btn_clear_dec_img: 'Remove Icon',
     btn_generate: 'Generate Mod Files',
     btn_download: 'Download ZIP with TGA Flags',
@@ -1125,6 +1139,17 @@ let categoryImageData = null;
 let categoryImageTga = null;
 let categoryImagePreviewUrl = null;
 let autoSaveTimer = null;
+
+const LEGACY_CATEGORY_SPRITES = {
+  GFX_decision_cat_picture_hol_annul_the_treaty_of_london: 'GFX_decision_cat_generic_united_netherlands',
+  GFX_decision_cat_picture_form_european_union: 'GFX_decision_cat_generic_european_union',
+  GFX_decision_cat_picture_form_roman_empire: 'GFX_decision_cat_generic_roman_empire',
+  GFX_decision_cat_picture_form_greater_german_reich: 'GFX_decision_cat_picture_greater_german_reich',
+  GFX_decision_cat_picture_form_byzantine_empire: 'GFX_decision_cat_generic_byzantine_empire',
+  GFX_decision_cat_picture_form_ottoman_empire: 'GFX_decision_cat_generic_ottoman_empire',
+  GFX_decision_cat_picture_border_war: 'GFX_decision_cat_picture_generic_border_conflicts',
+  GFX_decision_cat_picture_generic: 'GFX_decision_cat_picture_generic_border_conflicts'
+};
 
 // ─── INITIALIZATION ───────────────────────────
 function initApp(lang) {
@@ -2357,52 +2382,49 @@ function clearFlag(ideo) {
   onFieldChange();
 }
 
-function handleDecisionImageUpload(event) {
-  const file = event.target.files && event.target.files[0];
+function renderDecisionArtwork(image, canvas) {
+  const width = canvas.width;
+  const height = canvas.height;
+  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+  const drawnWidth = image.naturalWidth * scale;
+  const drawnHeight = image.naturalHeight * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(image, (width - drawnWidth) / 2, (height - drawnHeight) / 2, drawnWidth, drawnHeight);
+  return canvasToTGA(canvas);
+}
+
+async function readDecisionArtwork(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    showToast(t('f_dec_art_bad_file'));
+    return null;
+  }
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    image.src = url;
+    await image.decode();
+    return image;
+  } catch (_) {
+    showToast(t('f_dec_art_bad_file'));
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function handleDecisionImageUpload(event) {
+  const file = event.target.files[0];
   if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const dataUrl = e.target.result;
-    const img = new Image();
-    img.onload = function() {
-      // Create off-screen canvas 32x32 (standard HoI4 decision icon dimensions)
-      const cv = document.createElement('canvas');
-      cv.width = 32;
-      cv.height = 32;
-      const ctx = cv.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.clearRect(0, 0, 32, 32);
-      ctx.drawImage(img, 0, 0, 32, 32);
-
-      // Convert to 32-bit TGA (BGRA)
-      decisionImageTga = canvasToTGA(cv);
-      decisionImagePreviewUrl = cv.toDataURL('image/png');
-      decisionImageData = {
-        name: file.name.replace(/\.[^/.]+$/, "") + ".tga",
-        rawName: file.name
-      };
-
-      // Update preview canvas in UI
-      const prevCanvas = document.getElementById('cv-decision-icon');
-      if (prevCanvas) {
-        prevCanvas.width = 32;
-        prevCanvas.height = 32;
-        const pCtx = prevCanvas.getContext('2d');
-        pCtx.imageSmoothingEnabled = true;
-        pCtx.imageSmoothingQuality = 'high';
-        pCtx.clearRect(0, 0, 32, 32);
-        pCtx.drawImage(img, 0, 0, 32, 32);
-      }
-      const prevEl = document.getElementById('decision-img-preview');
-      if (prevEl) prevEl.style.display = 'flex';
-
-      onFieldChange();
-    };
-    img.src = dataUrl;
-  };
-  reader.readAsDataURL(file);
+  const image = await readDecisionArtwork(file);
+  if (!image) return;
+  const canvas = document.getElementById('cv-decision-icon');
+  decisionImageTga = renderDecisionArtwork(image, canvas);
+  decisionImagePreviewUrl = canvas.toDataURL('image/png');
+  decisionImageData = { name: file.name.replace(/\.[^/.]+$/, '') + '.tga', rawName: file.name };
+  document.getElementById('decision-img-preview').style.display = 'flex';
+  onFieldChange();
 }
 
 function clearDecisionImage() {
@@ -2414,75 +2436,26 @@ function clearDecisionImage() {
   const prevCanvas = document.getElementById('cv-decision-icon');
   if (prevCanvas) {
     const pCtx = prevCanvas.getContext('2d');
-    pCtx.clearRect(0, 0, 32, 32);
+    pCtx.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
   }
   const prevEl = document.getElementById('decision-img-preview');
   if (prevEl) prevEl.style.display = 'none';
   onFieldChange();
 }
 
-function handleCategoryPictureUpload(event) {
-  const file = event.target.files && event.target.files[0];
+async function handleCategoryPictureUpload(event) {
+  const file = event.target.files[0];
   if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const dataUrl = e.target.result;
-    const img = new Image();
-    img.onload = function() {
-      // 500x120 is the official HoI4 category picture size (banner in decision window)
-      const cv = document.getElementById('cv-category-banner');
-      if (cv) {
-        cv.width = 500;
-        cv.height = 120;
-        const ctx = cv.getContext('2d');
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.clearRect(0, 0, 500, 120);
-
-        // Smart cover-fit preserving aspect ratio
-        const scale = Math.max(500 / img.width, 120 / img.height);
-        const nw = img.width * scale;
-        const nh = img.height * scale;
-        const nx = (500 - nw) / 2;
-        const ny = (120 - nh) / 2;
-        ctx.drawImage(img, nx, ny, nw, nh);
-
-        // Convert to 32-bit TGA (BGRA)
-        categoryImageTga = canvasToTGA(cv);
-        categoryImagePreviewUrl = cv.toDataURL('image/png');
-      }
-
-      categoryImageData = {
-        name: file.name.replace(/\.[^/.]+$/, "") + ".tga",
-        rawName: file.name
-      };
-
-      const fnEl = document.getElementById('cat-pic-file-name');
-      if (fnEl) fnEl.textContent = file.name;
-
-      const pWrap = document.getElementById('category-picture-preview-wrap');
-      if (pWrap) pWrap.style.display = 'block';
-
-      const catSel = document.getElementById('category-picture-select');
-      if (catSel) catSel.value = 'uploaded';
-
-      const customInp = document.getElementById('category-picture-custom');
-      if (customInp) customInp.style.display = 'none';
-
-      // Auto-suggest sprite name
-      const spriteInp = document.getElementById('category-picture-custom-sprite');
-      if (spriteInp && !spriteInp.value.trim()) {
-        const cosTag = (document.getElementById('cosmetic-tag')?.value || 'custom').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-        spriteInp.value = `GFX_decision_cat_picture_${cosTag}`;
-      }
-
-      showToast(currentLang === 'ru' ? 'Баннер категории (500×120) сконвертирован в TGA и будет добавлен в .gfx!' : 'Category banner (500x120) converted to TGA and registered in .gfx!');
-      onFieldChange();
-    };
-    img.src = dataUrl;
-  };
-  reader.readAsDataURL(file);
+  const image = await readDecisionArtwork(file);
+  if (!image) return;
+  const canvas = document.getElementById('cv-category-picture');
+  categoryImageTga = renderDecisionArtwork(image, canvas);
+  categoryImagePreviewUrl = canvas.toDataURL('image/png');
+  categoryImageData = { name: file.name.replace(/\.[^/.]+$/, '') + '.tga', rawName: file.name };
+  document.getElementById('cat-pic-file-name').textContent = file.name;
+  document.getElementById('category-picture-select').value = 'uploaded';
+  onCategoryPictureSelect('uploaded');
+  onFieldChange();
 }
 
 function clearCategoryPicture() {
@@ -2496,7 +2469,7 @@ function clearCategoryPicture() {
   const pWrap = document.getElementById('category-picture-preview-wrap');
   if (pWrap) pWrap.style.display = 'none';
 
-  const cv = document.getElementById('cv-category-banner');
+  const cv = document.getElementById('cv-category-picture');
   if (cv) {
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -2723,56 +2696,31 @@ function populateFormFromData(d) {
   setVal('custom-cat-id', d.customCatId);
   setVal('custom-cat-name', d.customCatName);
 
-  const catSel = document.getElementById('category-picture-select');
-  const catCust = document.getElementById('category-picture-custom');
-  const pWrap = document.getElementById('category-picture-preview-wrap');
-  const spriteInp = document.getElementById('category-picture-custom-sprite');
-
-  if (spriteInp && d.categoryCustomSpriteName) {
-    spriteInp.value = d.categoryCustomSpriteName;
-  }
-
-  if (d.categoryImagePreviewUrl) {
-    categoryImagePreviewUrl = d.categoryImagePreviewUrl;
-    categoryImageData = d.categoryImageData || null;
-
-    const img = new Image();
-    img.onload = function() {
-      const cv = document.getElementById('cv-category-banner');
-      if (cv) {
-        cv.width = 500;
-        cv.height = 120;
-        const ctx = cv.getContext('2d');
-        ctx.clearRect(0, 0, 500, 120);
-        ctx.drawImage(img, 0, 0, 500, 120);
-        categoryImageTga = canvasToTGA(cv);
-      }
-      if (pWrap) pWrap.style.display = 'block';
-      if (catSel) catSel.value = 'uploaded';
-      if (catCust) catCust.style.display = 'none';
-      const fnEl = document.getElementById('cat-pic-file-name');
-      if (fnEl && categoryImageData) fnEl.textContent = categoryImageData.rawName || categoryImageData.name;
+  const categorySelect = document.getElementById('category-picture-select');
+  const savedPicture = Object.hasOwn(LEGACY_CATEGORY_SPRITES, d.categoryPicture)
+    ? LEGACY_CATEGORY_SPRITES[d.categoryPicture] : d.categoryPicture || '';
+  const hasSavedUpload = Boolean(d.categoryImagePreviewUrl);
+  const useUpload = d.categoryPictureMode === 'uploaded' || (!d.categoryPictureMode && hasSavedUpload);
+  document.getElementById('category-picture-file').value = '';
+  categoryImageTga = null;
+  categoryImagePreviewUrl = d.categoryImagePreviewUrl || null;
+  categoryImageData = d.categoryImageData || null;
+  document.getElementById('category-picture-custom-sprite').value = d.categoryCustomSpriteName || '';
+  categorySelect.value = useUpload ? 'uploaded' : savedPicture;
+  if (!useUpload && savedPicture && !categorySelect.value) categorySelect.value = 'custom';
+  document.getElementById('category-picture-custom').value = categorySelect.value === 'custom' ? savedPicture : '';
+  const categoryUrl = categoryImagePreviewUrl;
+  if (categoryUrl) {
+    const image = new Image();
+    image.onload = () => {
+      if (categoryImagePreviewUrl !== categoryUrl) return;
+      categoryImageTga = renderDecisionArtwork(image, document.getElementById('cv-category-picture'));
+      document.getElementById('cat-pic-file-name').textContent = categoryImageData?.rawName || categoryImageData?.name || '';
+      if (categorySelect.value === 'uploaded') onCategoryPictureSelect('uploaded');
     };
-    img.src = d.categoryImagePreviewUrl;
-  } else if (catSel) {
-    if (d.categoryPicture && catSel.querySelector(`option[value="${d.categoryPicture}"]`)) {
-      catSel.value = d.categoryPicture;
-      if (catCust) catCust.style.display = 'none';
-      if (pWrap) pWrap.style.display = 'none';
-    } else if (d.categoryPicture) {
-      catSel.value = 'custom';
-      if (catCust) {
-        catCust.style.display = 'block';
-        catCust.value = d.categoryPicture;
-      }
-      if (pWrap) pWrap.style.display = 'none';
-    } else {
-      catSel.value = '';
-      if (catCust) catCust.style.display = 'none';
-      if (pWrap) pWrap.style.display = 'none';
-    }
+    image.src = categoryUrl;
   }
-  setVal('category-desc', d.categoryDesc || '');
+  if (!useUpload || hasSavedUpload) onCategoryPictureSelect(categorySelect.value);
 
   setVal('decision-cost', d.cost !== undefined ? d.cost : 50);
   setVal('decision-days', d.days !== undefined ? d.days : 0);
@@ -2836,32 +2784,18 @@ function populateFormFromData(d) {
   setVal('decision-picture-name', d.decisionPictureName);
   decisionImageData = d.decisionImageData || null;
   decisionImagePreviewUrl = d.decisionImagePreviewUrl || null;
-  if (decisionImagePreviewUrl) {
-    const img = new Image();
-    img.onload = function() {
-      const cv = document.createElement('canvas');
-      cv.width = 32;
-      cv.height = 32;
-      const ctx = cv.getContext('2d');
-      ctx.drawImage(img, 0, 0, 32, 32);
-      decisionImageTga = canvasToTGA(cv);
-
-      const prevCanvas = document.getElementById('cv-decision-icon');
-      if (prevCanvas) {
-        prevCanvas.width = 32;
-        prevCanvas.height = 32;
-        const pCtx = prevCanvas.getContext('2d');
-        pCtx.imageSmoothingEnabled = true;
-        pCtx.imageSmoothingQuality = 'high';
-        pCtx.clearRect(0, 0, 32, 32);
-        pCtx.drawImage(img, 0, 0, 32, 32);
-      }
-      const prevEl = document.getElementById('decision-img-preview');
-      if (prevEl) prevEl.style.display = 'flex';
+  decisionImageTga = null;
+  document.getElementById('decision-img-input').value = '';
+  document.getElementById('decision-img-preview').style.display = 'none';
+  const iconUrl = decisionImagePreviewUrl;
+  if (iconUrl) {
+    const image = new Image();
+    image.onload = () => {
+      if (decisionImagePreviewUrl !== iconUrl) return;
+      decisionImageTga = renderDecisionArtwork(image, document.getElementById('cv-decision-icon'));
+      document.getElementById('decision-img-preview').style.display = 'flex';
     };
-    img.src = decisionImagePreviewUrl;
-  } else {
-    clearDecisionImage();
+    image.src = iconUrl;
   }
 
   updateProjectToolbar();
@@ -3130,6 +3064,13 @@ function validate(data = collectProjectData()) {
   if (data.categoryPictureMode === 'uploaded' && !categoryImageTga) {
     errs.push(ru ? 'Загрузите изображение категории или выберите готовый вариант.' : 'Upload a category image or select an existing one.');
   }
+  if (data.categoryPictureMode === 'uploaded' && data.categoryCustomSpriteName &&
+      !/^[A-Za-z0-9_]+$/.test(data.categoryCustomSpriteName)) {
+    errs.push(ru ? 'Укажи корректное имя спрайта для картинки категории.' : 'Enter a valid sprite name for the category picture.');
+  }
+  if (decisionImagePreviewUrl && !decisionImageTga) {
+    errs.push(ru ? 'Дождись загрузки иконки решения или удали её.' : 'Wait for the decision icon to load or remove it.');
+  }
   if (['decision-cost', 'decision-days', 'decision-remove-days', 'color-r', 'color-g', 'color-b']
     .some(id => !document.getElementById(id).validity.valid)) {
     errs.push(ru ? 'Проверьте стоимость, длительность и значения RGB.' : 'Check the cost, duration and RGB values.');
@@ -3204,12 +3145,12 @@ function generateFiles(modFolder, data) {
   let categoryImageFileName = null;
   const spriteEntries = [];
 
-  // 4a. Category Banner Picture Sprite (500x120 TGA)
+  // Category picture displayed alongside the description.
   const isUploadedCategoryPic = data.categoryPictureMode === 'uploaded';
   if (categoryImageTga && isUploadedCategoryPic) {
     const rawPicName = (data.categoryCustomSpriteName || `cat_picture_${scriptSlug}`).replace(/[^a-zA-Z0-9_]/g, '');
     categorySpriteName = rawPicName.startsWith('GFX_') ? rawPicName : `GFX_${rawPicName}`;
-    categoryImageFileName = `decision_${rawPicName.replace(/^GFX_decision_|^GFX_/, '')}.tga`;
+    categoryImageFileName = `category_${rawPicName.replace(/^GFX_/, '')}.tga`;
 
     spriteEntries.push(`\tspriteType = {\n\t\tname = "${categorySpriteName}"\n\t\ttexturefile = "gfx/interface/decisions/${categoryImageFileName}"\n\t}`);
   } else if (data.categoryPicture) {
@@ -3225,11 +3166,11 @@ function generateFiles(modFolder, data) {
 }
 `;
 
-  // 4b. Decision Icon (32x32 TGA)
+  // Small icon displayed in the decision row.
   if (decisionImageTga) {
     const cleanPicName = (data.decisionPictureName || `decision_${cosTag.toLowerCase()}`).replace(/[^a-zA-Z0-9_]/g, '');
     const spriteName = cleanPicName.startsWith('GFX_') ? cleanPicName : `GFX_${cleanPicName}`;
-    customIconFileName = `${cleanPicName}.tga`;
+    customIconFileName = `icon_${cleanPicName}.tga`;
     decisionIcon = spriteName;
 
     spriteEntries.push(`\tspriteType = {\n\t\tname = "${spriteName}"\n\t\ttexturefile = "gfx/interface/decisions/${customIconFileName}"\n\t}`);
