@@ -27,8 +27,13 @@ jobs:
         node -c hoi4_effects_data.js
         node -c hoi4_states_data.js
         node -c motion_fx.js
+        node -c studio.js
+        node -c mod-script.js
         node -c vanilla_cosmetic_data.js
         echo "All JavaScript files compiled with zero syntax errors."
+
+    - name: Test mod script generation
+      run: node --test tests/mod-script.test.cjs
 
     - name: Check for Clean Emojis Policy
       run: |

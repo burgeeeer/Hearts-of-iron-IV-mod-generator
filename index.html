@@ -122,16 +122,17 @@
     <!-- Clean Grotesque Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="studio.css">
     
     <!-- Instant theme initializer to prevent flash of wrong theme -->
     <script>
         (function() {
-            var savedTheme = 'light';
+            var savedTheme = 'dark';
             try {
-                savedTheme = localStorage.getItem('hoi4_theme') || 'light';
+                savedTheme = localStorage.getItem('hoi4_theme') || 'dark';
             } catch(e) {}
             document.documentElement.setAttribute('data-theme', savedTheme);
         })();
@@ -159,8 +160,8 @@
     <a class="skip-link" href="#app-content">Перейти к рабочей области</a>
     <!-- Clean Minimalist Topbar -->
     <header class="app-header">
-        <div class="header-container">
-            <div class="header-left">
+        <div class="studio-header">
+            <div class="studio-header-left">
                 <a href="./" class="brand-link" aria-label="HOI4 Mod Generator">
                     <span class="brand-logo-icon">
                         <img src="favicon.svg" alt="HOI4" width="22" height="22" class="brand-badge-img">
@@ -175,7 +176,7 @@
                 </button>
                         </div>
 
-            <nav class="header-mode-nav" aria-label="Режим работы студии">
+            <nav class="studio-modes" id="studio-modes" aria-label="Режим работы студии">
                 <button type="button" class="mode-tab-btn active" id="btnModeGeneral" aria-controls="view-general-mod" aria-pressed="true" onclick="switchStudioMode('general')">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
                     <span id="labelModeGeneral">Страны и марионетки</span>
@@ -214,49 +215,57 @@
                 <input type="file" id="projectFileInput" accept=".json,.zip" style="display:none" onchange="handleProjectFileUpload(event)">
             </div>
 
-            <div class="header-right">
+            <div class="studio-header-right">
                 <a href="HoI4_Mod_Generator.exe" download="HoI4_Mod_Generator.exe" class="desktop-download-btn" id="btnDownloadDesktopExe" title="Скачать офлайн-версию для Windows (HoI4_Mod_Generator.exe)">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                     <span id="btnDownloadDesktopText">Desktop (.exe)</span>
                 </a>
                 <button id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()" title="Переключить тему (Светлая / Тёмная)" aria-label="Сменить тему">
-                    <span id="themeToggleIcon"></span>
+                    <svg id="themeToggleIcon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg>
                     <span id="themeToggleText" class="theme-text">Светлая</span>
                 </button>
                 <button id="langToggleBtn" class="lang-btn" onclick="toggleLanguage()">RU</button>
+                <a href="#cosm-section-preview" class="studio-export-link">
+                    <span class="studio-export-label" data-studio-en="Export" data-studio-ru="Экспорт">Экспорт</span>
+                    <span class="studio-export-short" aria-hidden="true">ZIP</span>
+                </a>
             </div>
         </div>
     </header>
 
-    <!-- Sub-navigation tabs -->
-    <nav class="sub-nav-bar" id="sub-nav-general" aria-label="Быстрый переход (Страны и марионетки)">
-        <div class="sub-nav-container">
-            <a href="#countries-section" id="navGenCountries" class="sub-nav-link active">1. Страны и флаги</a>
-            <a href="#puppet-section" id="navGenPuppets" class="sub-nav-link">2. Марионетки</a>
-            <a href="#puppet-bulk-section" id="navGenPuppetBulk" class="sub-nav-link">3. Марионетки для всех стран (Шаблоны)</a>
-            <a href="#state-name-section" id="navGenStates" class="sub-nav-link">4. Регионы</a>
-            <a href="#city-name-section" id="navGenCities" class="sub-nav-link">5. Города</a>
-            <a href="#cosm-section-preview" id="navGenPreview" class="sub-nav-link">6. Сборка и экспорт</a>
-        </div>
-    </nav>
-    <nav class="sub-nav-bar" id="sub-nav-cosmetic" aria-label="Быстрый переход (Формируемые нации)" style="display: none;">
-        <div class="sub-nav-container">
-            <a href="#cosm-section-info" class="sub-nav-link active" data-t="nav_cosm_info">1. Данные мода</a>
-            <a href="#cosm-section-decision" class="sub-nav-link" data-t="nav_cosm_decision">2. Решение и условия</a>
-            <a href="#cosm-section-cosmetic" class="sub-nav-link" data-t="nav_cosm_tag">3. Косметический тег и флаги</a>
-            <a href="#cosm-section-preview" class="sub-nav-link" data-t="nav_cosm_preview">4. Просмотр кода и экспорт</a>
-        </div>
-    </nav>
+    <div class="studio-layout">
+    <aside class="studio-sidebar">
+        <p class="studio-sidebar-label" data-studio-en="Workspace" data-studio-ru="Рабочая область">Рабочая область</p>
+        <details class="studio-contents" open>
+            <summary data-studio-en="Sections" data-studio-ru="Разделы">Разделы</summary>
+            <nav class="studio-section-nav" id="sub-nav-general" aria-label="Разделы стран и марионеток">
+                <a href="#project-settings" aria-current="location" data-studio-en="Project settings" data-studio-ru="Настройки проекта">Настройки проекта</a>
+                <a href="#countries-section" id="navGenCountries">Страны и флаги</a>
+                <a href="#puppet-section" id="navGenPuppets">Марионетки</a>
+                <a href="#puppet-bulk-section" id="navGenPuppetBulk">Шаблоны марионеток</a>
+                <a href="#state-name-section" id="navGenStates">Регионы</a>
+                <a href="#city-name-section" id="navGenCities">Города</a>
+                <a href="#cosm-section-preview" id="navGenPreview">Файлы мода</a>
+            </nav>
+            <nav class="studio-section-nav" id="sub-nav-cosmetic" aria-label="Разделы формируемых наций" hidden>
+                <a href="#cosm-section-info" aria-current="location" data-t="nav_cosm_info">Данные мода</a>
+                <a href="#cosm-section-decision" data-t="nav_cosm_decision">Решение и условия</a>
+                <a href="#cosm-section-cosmetic" data-t="nav_cosm_tag">Тег и флаги</a>
+                <a href="#cosm-section-preview" data-t="nav_cosm_preview">Файлы мода</a>
+            </nav>
+        </details>
+    </aside>
 
-    <!-- Main Content Area -->
-    <main class="container" id="app-content" style="display: none;">
+    <main class="studio-workspace" id="app-content" style="display: none;" tabindex="-1">
+        <div class="studio-workspace-heading">
+            <h1 id="studio-workspace-name">Страны и марионетки</h1>
+            <p id="studio-workspace-description">Меняйте названия, флаги и оформление территорий.</p>
+        </div>
         <!-- View 1: General Mod Generator (Countries, Puppets, States, Cities) -->
         <div id="view-general-mod">
-<!-- Hidden semantic title for i18n -->
-        <h1 id="titleText" class="visually-hidden">HoI4 Mod Generator</h1>
 
         <!-- Overview Hero / Split Setup -->
-        <div class="overview-grid">
+        <div class="overview-grid" id="project-settings">
             <!-- Left: Mod Basics -->
             <div class="card mod-header-section">
                 <div class="field-wrap">
@@ -283,7 +292,8 @@
                 </div>
 
                 <!-- Custom Country Localisation File Configuration -->
-                <div class="loc-config-card">
+                <details class="loc-config-card studio-advanced">
+                    <summary data-studio-en="Localisation settings" data-studio-ru="Настройки локализации">Настройки локализации</summary>
                     <div class="mod-header-headline" style="margin-bottom: 8px;">
                         <label id="locFileNameLabel" for="locFileName" class="field-label" style="margin-bottom: 0;">Файл локализации стран</label>
                         <span class="dim-badge" id="locBadgePath">localisation/replace/</span>
@@ -318,14 +328,13 @@
                             </div>
                         </label>
                     </div>
-                </div>
+                </details>
             </div>
 
             <!-- Right: Live Summary & Telemetry -->
             <div class="card summary-card">
                 <div class="summary-header">
                     <span class="summary-title" id="metaSummaryTitle">Сводка мода</span>
-                    <span class="format-pill">Clausewitz UTF-8 BOM</span>
                 </div>
 
                 <div class="metrics-row">
@@ -347,16 +356,9 @@
                     </div>
                 </div>
 
-                <div class="summary-file-tree">
-                    <span class="tree-caption" id="metaTreeCaption">Структура создаваемого архива:</span>
-                    <div class="tree-body">
-                        <div><strong id="treeModDirName">MyAwesomeMod</strong>/</div>
-                        <div class="tree-sub">├── descriptor.mod</div>
-                        <div class="tree-sub">├── <span id="treeLocPath">localisation/replace/</span> <span class="muted-note" id="treeLocNote">(countries_l_russian.yml)</span></div>
-                        <div class="tree-sub">├── gfx/flags/ <span class="muted-note">(82×52, 41×26, 10×7 TGA)</span></div>
-                        <div class="tree-sub" id="treePuppetsRow">├── common/on_actions/ <span class="muted-note" id="metaTreeNote">(марионетки и регионы)</span></div>
-                        <div class="tree-sub" id="treeDecisionsRow" style="display:none">└── common/decisions/ <span class="muted-note">(формируемые нации и решения)</span></div>
-                    </div>
+                <div class="studio-output-location">
+                    <span data-studio-en="Mod folder" data-studio-ru="Папка мода">Папка мода</span>
+                    <code>mod/<strong id="treeModDirName">CustomMod</strong></code>
                 </div>
             </div>
         </div>
@@ -484,7 +486,7 @@
     <!-- ════════════════════════════════════════════════════════════════════════
          VIEW 2: COSMETIC TAG & FORMABLE NATIONS CREATOR
          ════════════════════════════════════════════════════════════════════════ -->
-    <div id="view-cosmetic-mod" style="display: none;">
+    <div id="view-cosmetic-mod" hidden>
 
 
 
@@ -1053,22 +1055,18 @@
     </div>
 
     <!-- ════════════ SECTION 4: GENERATE & CODE ════════════ -->
-      <div class="section collapsible" id="cosm-section-preview">
-        <div class="section-head" onclick="toggleSection(this)">
+      <div class="section" id="cosm-section-preview">
+        <div class="section-head">
           <div>
             <h2 data-t="step4_title">Сборка и файлы мода</h2>
-            <p class="section-desc">Сгенерируйте скрипты Paradox, проверьте код во вкладках и скачайте готовый ZIP-архив</p>
+            <p class="section-desc" data-studio-en="Preview the generated files or download the mod ZIP." data-studio-ru="Проверьте сгенерированные файлы или скачайте ZIP.">Проверьте сгенерированные файлы или скачайте ZIP.</p>
           </div>
-          <span class="accordion-arrow">▼</span>
         </div>
         <div class="section-body">
 
-        <div class="unified-generator-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:20px; padding:16px 20px; background:var(--bg-card); border:1.5px solid var(--border-color); border-radius:var(--radius-md);">
-          <div class="unified-generator-info" style="display:flex; align-items:center; gap:10px;">
-            <span class="status-indicator-green" style="width:8px; height:8px; border-radius:50%; background:var(--success); box-shadow:0 0 6px var(--success); flex-shrink:0;"></span>
-            <span id="launchSummaryText" style="font-size:12.5px; font-weight:600; color:var(--text-main);">1 стран(ы) • 1 правил марионеток • 1 регионов • 1 городов</span>
-          </div>
-          <div class="unified-generator-actions" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div class="studio-build-bar">
+          <p id="launchSummaryText"></p>
+          <div class="studio-build-actions">
             <button type="button" class="btn-secondary" onclick="saveProjectToFile()" title="Скачать единый проект (.json)">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
               <span id="btnExportJsonText">Экспорт .json</span>
@@ -1077,91 +1075,28 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
               <span id="btnGenFilesText">Сгенерировать файлы мода</span>
             </button>
-            <button type="button" id="generateBtn" class="btn-primary btn-generate" onclick="generateMod()" style="font-size:13.5px; font-weight:700; height:38px; padding:0 20px; box-shadow:0 2px 8px rgba(34,197,94,0.3);" title="Собрать и скачать единый мод (.zip) со всеми странами, марионетками и решениями">
+            <button type="button" id="generateBtn" class="btn-primary studio-action" onclick="generateMod()" title="Скачать мод (.zip)">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-right:6px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              <span id="btnSection4DownloadText">Сгенерировать единый мод (.zip)</span>
+              <span id="btnSection4DownloadText">Скачать ZIP</span>
             </button>
           </div>
         </div>
+        <p id="studio-build-error" class="studio-build-error" role="alert" tabindex="-1" hidden></p>
 
-        <div class="code-tabs-wrapper">
-          <div class="code-tabs-header">
-            <button type="button" class="code-tab-btn active" id="tab-btn-summary" onclick="cosm_showTab('summary')" data-t="tab_summary">Сводка</button>
-            <button type="button" class="code-tab-btn" id="tab-btn-decisions" onclick="cosm_showTab('decisions')">decisions/</button>
-            <button type="button" class="code-tab-btn" id="tab-btn-localisation" onclick="cosm_showTab('localisation')">localisation/</button>
-            <button type="button" class="code-tab-btn" id="tab-btn-cosmetic" onclick="cosm_showTab('cosmetic')">countries/cosmetic.txt</button>
-            <button type="button" class="code-tab-btn" id="tab-btn-descriptor" onclick="cosm_showTab('descriptor')">descriptor.mod</button>
-            <button type="button" class="code-tab-btn" id="tab-btn-structure" onclick="cosm_showTab('structure')" data-t="tab_struct">Структура архива</button>
+        <p id="studio-preview-empty" class="studio-preview-empty" data-studio-en="Open Preview files to see the archive contents." data-studio-ru="Нажмите «Предпросмотр», чтобы увидеть содержимое архива.">Нажмите «Предпросмотр», чтобы увидеть содержимое архива.</p>
+        <div id="studio-preview" hidden>
+          <div class="studio-preview-toolbar">
+            <label for="studio-file" data-studio-en="Archive file" data-studio-ru="Файл архива">Файл архива</label>
+            <select id="studio-file"></select>
+            <button type="button" class="btn-secondary" id="studio-copy-file" data-studio-en="Copy" data-studio-ru="Копировать">Копировать</button>
           </div>
-
-          <!-- Summary Tab -->
-          <div class="code-panel active" id="panel-summary">
-            <div id="summary-content">
-              <div style="text-align:center; padding:30px; color:var(--text-muted)" data-t="sum_empty">
-                ← Нажмите «Сгенерировать файлы мода», чтобы выполнить сборку и просмотреть код
-              </div>
-            </div>
-          </div>
-
-          <!-- Decisions Tab -->
-          <div class="code-panel" id="panel-decisions">
-            <div class="code-file-bar">
-              <span id="fp-categories">common/decisions/categories/00_categories.txt</span>
-              <button type="button" class="btn-sm" onclick="cosm_copyCode('code-categories')" data-t="btn_copy">Копировать</button>
-            </div>
-            <pre class="code-display" id="code-categories"></pre>
-            <div class="code-file-bar" style="margin-top:14px">
-              <span id="fp-decisions">common/decisions/decisions.txt</span>
-              <button type="button" class="btn-sm" onclick="cosm_copyCode('code-decisions')" data-t="btn_copy">Копировать</button>
-            </div>
-            <pre class="code-display" id="code-decisions"></pre>
-            <div id="code-gfx-bar" class="code-file-bar" style="margin-top:14px; display:none;">
-              <span id="fp-gfx">interface/decisions.gfx (Регистрация спрайтов GFX)</span>
-              <button type="button" class="btn-sm" onclick="cosm_copyCode('code-gfx')" data-t="btn_copy">Копировать</button>
-            </div>
-            <pre class="code-display" id="code-gfx" style="display:none;"></pre>
-          </div>
-
-          <!-- Localisation Tab -->
-          <div class="code-panel" id="panel-localisation">
-            <div class="code-file-bar">
-              <span id="fp-loc-ru">localisation/russian/countries_cosmetic_l_russian.yml (UTF-8 BOM)</span>
-              <button type="button" class="btn-sm" onclick="cosm_copyCode('code-loc-ru')" data-t="btn_copy">Копировать</button>
-            </div>
-            <pre class="code-display" id="code-loc-ru"></pre>
-            <div class="code-file-bar" style="margin-top:14px">
-              <span id="fp-loc-en">localisation/english/countries_cosmetic_l_english.yml (UTF-8 BOM)</span>
-              <button type="button" class="btn-sm" onclick="cosm_copyCode('code-loc-en')" data-t="btn_copy">Копировать</button>
-            </div>
-            <pre class="code-display" id="code-loc-en"></pre>
-          </div>
-
-          <!-- Cosmetic Colors Tab -->
-          <div class="code-panel" id="panel-cosmetic">
-            <div class="code-file-bar">
-              <span>common/countries/cosmetic.txt (Цвета косметического тега)</span>
-              <button type="button" class="btn-sm" onclick="cosm_copyCode('code-cosmetic')" data-t="btn_copy">Копировать</button>
-            </div>
-            <pre class="code-display" id="code-cosmetic"></pre>
-          </div>
-
-          <!-- Descriptor Tab -->
-          <div class="code-panel" id="panel-descriptor">
-            <div class="code-file-bar">
-              <span>descriptor.mod / [mod_name].mod</span>
-              <button type="button" class="btn-sm" onclick="cosm_copyCode('code-descriptor')" data-t="btn_copy">Копировать</button>
-            </div>
-            <pre class="code-display" id="code-descriptor"></pre>
-          </div>
-
-          <!-- Structure Tab -->
-          <div class="code-panel" id="panel-structure">
-            <div id="tree-content" class="file-tree-view"></div>
-          </div>
+          <pre class="code-display" id="studio-file-content" tabindex="0"></pre>
+        </div>
         </div>
       </div>
 
     </main>
+    </div>
 
     <!-- Projects Library Modal -->
     <div class="modal-overlay" id="projectsModal" style="display: none;">
@@ -1346,149 +1281,10 @@
     </footer>
 
     <!-- Core App Engine -->
+    <script src="mod-script.js"></script>
     <script src="app.js"></script>
     <script src="puppet_templates_app.js"></script>
 
-    <!-- Real-time Metrics & Drag-and-Drop Enhancements -->
-    <script>
-        (function() {
-            // Drag and drop for flags
-            document.addEventListener('dragover', function(e) {
-                var box = e.target.closest('.flag-preview-container');
-                if (box) {
-                    e.preventDefault();
-                    box.classList.add('drag-active');
-                }
-            });
-
-            document.addEventListener('dragleave', function(e) {
-                var box = e.target.closest('.flag-preview-container');
-                if (box) {
-                    box.classList.remove('drag-active');
-                }
-            });
-
-            document.addEventListener('drop', function(e) {
-                var box = e.target.closest('.flag-preview-container');
-                if (box) {
-                    e.preventDefault();
-                    box.classList.remove('drag-active');
-                    var file = e.dataTransfer.files && e.dataTransfer.files[0];
-                    if (file && file.type.indexOf('image') !== -1) {
-                        var fileInput = box.querySelector('input[type="file"]');
-                        if (fileInput) {
-                            var dt = new DataTransfer();
-                            dt.items.add(file);
-                            fileInput.files = dt.files;
-                            fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-                        }
-                    }
-                }
-            });
-
-            // Theme switcher with persistence in localStorage
-            window.toggleTheme = function() {
-                var cur = document.documentElement.getAttribute('data-theme') || 'light';
-                var next = cur === 'light' ? 'dark' : 'light';
-                document.documentElement.setAttribute('data-theme', next);
-                try {
-                    localStorage.setItem('hoi4_theme', next);
-                } catch(e) {}
-                updateThemeToggleUI(next);
-                if (window.MotionFX && typeof window.MotionFX.animateThemeToggle === 'function') {
-                    window.MotionFX.animateThemeToggle(document.getElementById('themeToggleIcon'));
-                }
-            };
-
-            function updateThemeToggleUI(theme) {
-                var iconEl = document.getElementById('themeToggleIcon');
-                var textEl = document.getElementById('themeToggleText');
-                var isDark = (theme === 'dark');
-                if (iconEl) iconEl.textContent = isDark ? '' : '';
-                if (textEl) {
-                    var isRu = (!window.currentLang || window.currentLang === 'russian');
-                    textEl.textContent = isDark ? (isRu ? 'Тёмная' : 'Dark') : (isRu ? 'Светлая' : 'Light');
-                }
-            }
-
-            // Sync theme button label on boot
-            updateThemeToggleUI(document.documentElement.getAttribute('data-theme') || 'light');
-
-            // Also sync when language changes
-            var origApplyLang = window.applyLang;
-            if (typeof origApplyLang === 'function') {
-                window.applyLang = function(lang) {
-                    origApplyLang(lang);
-                    updateThemeToggleUI(document.documentElement.getAttribute('data-theme') || 'light');
-                };
-            }
-        })();
-
-            window.openPuppetBulkSection = function() {
-                var sec = document.getElementById('puppet-bulk-section');
-                if (sec && sec.classList.contains('collapsed')) {
-                    sec.classList.remove('collapsed');
-                }
-            };
-
-            // Studio Mode Switcher: 'general' | 'cosmetic'
-            window.switchStudioMode = function(mode, instant) {
-                var isGeneral = (mode === 'general');
-                var viewGen = document.getElementById('view-general-mod');
-                var viewCosm = document.getElementById('view-cosmetic-mod');
-                var navGen = document.getElementById('sub-nav-general');
-                var navCosm = document.getElementById('sub-nav-cosmetic');
-                var btnGen = document.getElementById('btnModeGeneral');
-                var btnCosm = document.getElementById('btnModeCosmetic');
-
-                function applyState() {
-                    // Reset scroll to top so user is not stuck at the bottom of the other mode
-                    window.scrollTo({ top: 0, behavior: 'instant' });
-
-                    if (viewGen) viewGen.style.display = isGeneral ? 'block' : 'none';
-                    if (viewCosm) viewCosm.style.display = isGeneral ? 'none' : 'block';
-                    if (navGen) navGen.style.display = isGeneral ? 'block' : 'none';
-                    if (navCosm) navCosm.style.display = isGeneral ? 'none' : 'block';
-
-                    btnGen.classList.toggle('active', isGeneral);
-                    btnCosm.classList.toggle('active', !isGeneral);
-                    btnGen.setAttribute('aria-pressed', String(isGeneral));
-                    btnCosm.setAttribute('aria-pressed', String(!isGeneral));
-
-                    try {
-                        localStorage.setItem('hoi4_studio_mode', mode);
-                    } catch(e) {}
-
-                    if (!isGeneral && window.CosmeticCreator && typeof window.CosmeticCreator.onActivate === 'function') {
-                        window.CosmeticCreator.onActivate();
-                    }
-                }
-
-                if (!instant && window.MotionFX && typeof window.MotionFX.animateModeSwitch === 'function') {
-                    window.MotionFX.animateModeSwitch(mode, applyState);
-                } else {
-                    applyState();
-                }
-            };
-
-            // Initialize mode on load
-            window.addEventListener('DOMContentLoaded', function() {
-                var savedMode = 'general';
-                try {
-                    savedMode = localStorage.getItem('hoi4_studio_mode') || 'general';
-                } catch(e) {}
-                if (savedMode === 'cosmetic') {
-                    switchStudioMode('cosmetic', true);
-                }
-                var curLang = window.currentLang === 'english' ? 'en' : 'ru';
-                if (window.CosmeticCreator && typeof window.CosmeticCreator.init === 'function') {
-                    window.CosmeticCreator.init(curLang);
-                }
-                if (typeof window.updateUnifiedSummaryText === 'function') {
-                    window.updateUnifiedSummaryText();
-                }
-            });
-
-    </script>
+    <script src="studio.js"></script>
 </body>
 </html>
