@@ -4278,9 +4278,9 @@ html[data-theme="dark"] .puppet-shortcut-banner {
   border-color: var(--border-hover);
 }
 .puppet-mode-btn.active {
-  background: var(--primary, #1b7367);
-  color: #fff;
-  border-color: var(--primary, #1b7367);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border-color: var(--primary);
 }
 .puppet-custom-tags-box {
   margin-top: 10px;

@@ -98,6 +98,8 @@ const I18N = {
     f_cost: 'Стоимость (PP)',
     f_days: 'Дней на выполнение (0 = мгновенно)',
     f_removedays: 'Дней активно после мгновенного выполнения (0 = нет)',
+    f_dec_allow_ai: 'Разрешить ИИ принимать решение',
+    f_required_control_hint: 'Решение станет доступно после захвата всех регионов, выбранных здесь. В игре нажмите на само решение.',
     f_decname: 'Название решения',
     f_decname_ph: 'Например: Восстановить Речь Посполитую',
     f_decdesc: 'Описание решения',
@@ -256,6 +258,8 @@ const I18N = {
     f_cost: 'Cost (PP)',
     f_days: 'Days to Complete (0 = instant)',
     f_removedays: 'Days active after instant completion (0 = none)',
+    f_dec_allow_ai: 'Allow AI countries to take this decision',
+    f_required_control_hint: 'Control every territory selected here, then click the decision in the game.',
     f_decname: 'Decision Name',
     f_decname_ph: 'e.g. Restore the Polish-Lithuanian Commonwealth',
     f_decdesc: 'Decision Description',
@@ -2643,6 +2647,7 @@ function collectProjectData() {
     cost: parseInt(val('decision-cost') || '50', 10),
     days: parseInt(val('decision-days'), 10) || 0,
     removeDays: parseInt(val('decision-remove-days'), 10) || 0,
+    allowAI: document.getElementById('decision-allow-ai').checked,
     decisionName: val('decision-name'),
     decisionDesc: val('decision-desc'),
     triggers: getTriggers(),
@@ -2772,6 +2777,7 @@ function populateFormFromData(d) {
   setVal('decision-cost', d.cost !== undefined ? d.cost : 50);
   setVal('decision-days', d.days !== undefined ? d.days : 0);
   setVal('decision-remove-days', d.removeDays !== undefined ? d.removeDays : 0);
+  document.getElementById('decision-allow-ai').checked = d.allowAI === true;
   setVal('decision-name', d.decisionName);
   setVal('decision-desc', d.decisionDesc);
 
@@ -3376,7 +3382,7 @@ ${completeEffectBlock}
 \t\t}
 
 \t\tai_will_do = {
-\t\t\tfactor = 200
+\t\t\tfactor = ${data.allowAI ? 200 : 0}
 \t\t}
 \t}
 }
